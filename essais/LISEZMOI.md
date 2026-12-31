@@ -18,7 +18,7 @@ python3 essai_relais.py                                   # essai complet, écra
 | `k texte`, `K code` | tape du texte (`\|` : Entrée), appuie sur une touche |
 | `E fichier` | copie d'écran : forme puis couleur, 8000 octets chacune |
 | `P DISQUE prog`, `M texte` | envoie un programme, un message |
-| `S port durée` | ouvre la page web sur ce port ; clé `secret12` |
+| `S port durée` | ouvre la page web sur ce port |
 
 Démarrer jusqu'au menu : `m 1 SYSTEME m 2 RESEAU r 1.5 K 47 r 1 k A r 7`
 

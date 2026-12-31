@@ -2,7 +2,7 @@
 param([string]$Hote, [string[]]$Seulement)
 $racine = Split-Path $PSScriptRoot
 if (-not $Hote) { $Hote = (Get-Content (Join-Path $racine 'ip.txt') -Raw).Trim() }
-$h = @{ 'X-Cle' = (Get-Content (Join-Path $racine 'cle.txt') -Raw).Trim() }
+$h = @{ 'X-NanoTete' = '1' }
 $dossier = Join-Path $racine 'disques'; if (-not (Test-Path $dossier)) { $dossier = Join-Path $PSScriptRoot 'disques' }
 $ProgressPreference = 'SilentlyContinue'
 function Ordre($u, $f) {

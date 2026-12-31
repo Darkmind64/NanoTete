@@ -45,12 +45,11 @@ def note(t):
 class Pico:
     def __init__(self):
         self.hote = os.environ.get('NANOTETE_HOTE') or lit('ip.txt')
-        self.cle = lit('cle.txt')
         self.sans_proxy = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
     def appel(self, quoi, args=None, corps=None):
         u = f'http://{self.hote}/{quoi}' + ('?' + urllib.parse.urlencode(args, quote_via=urllib.parse.quote) if args else '')
-        r = urllib.request.Request(u, data=corps, headers={'X-Cle': self.cle} if corps is not None else {})
+        r = urllib.request.Request(u, data=corps, headers={'X-NanoTete': '1'} if corps is not None else {})
         for k in range(12):
             try:
                 with self.sans_proxy.open(r, timeout=20) as x: return x.read()

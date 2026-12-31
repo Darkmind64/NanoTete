@@ -1,8 +1,8 @@
 # Commandes HTTP du Pico
 
-Les `GET` sont libres. Les `POST` demandent l'en-tête `X-Cle` avec la clé, qu'il ne faut jamais mettre dans l'adresse.
+Les `GET` sont libres. Les `POST` demandent l'en-tête `X-NanoTete` (n'importe quelle valeur), qui empêche un autre site web de commander le Pico à travers ton navigateur. Seul `/ota` demande la clé de `cle.txt`, dans l'en-tête `X-Cle`, jamais dans l'adresse.
 
-Réponses : `200` ; `403` clé absente ou fausse ; `409` refus, avec le code d'erreur nanoréseau dans le corps ; `503` occupé, à réessayer.
+Réponses : `200` ; `403` en-tête absent, ou clé fausse pour `/ota` ; `409` refus, avec le code d'erreur nanoréseau dans le corps ; `503` occupé, à réessayer.
 
 ## Lire
 
@@ -33,12 +33,12 @@ Réponses : `200` ; `403` clé absente ou fausse ; `409` refus, avec le code d'e
 | `/ecran?p=` | copie d'écran : 8000 octets de forme, 8000 de couleur |
 | `/tele?p=&m=&c=`, `/stop?p=` | prise en main ; arrêt du programme |
 | `/cmd?c=` | commande d'une lettre, comme en USB ; `0` arrête le réseau, `1` le relance |
-| `/ota` | mise à jour du firmware, avec l'en-tête `X-Crc32` |
+| `/ota` | mise à jour du firmware, avec les en-têtes `X-Cle` et `X-Crc32` |
 | `/formate` | reformate les disquettes, **seulement** si elles sont illisibles |
 
 Exemple :
 
 ```powershell
-$h = @{ 'X-Cle' = (Get-Content ..\cle.txt -Raw).Trim() }
+$h = @{ 'X-NanoTete' = '1' }
 Invoke-WebRequest 'http://nanotete.local/programme?p=1&d=RESEAU&f=HORLOGE.BAS' -Method Post -Headers $h -UseBasicParsing
 ```

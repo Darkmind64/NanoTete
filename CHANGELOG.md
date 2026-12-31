@@ -1,5 +1,9 @@
 # Versions
 
+## 2.12
+- La page web ne demande plus de clé : toute personne du réseau local peut agir. Seule la mise à jour du firmware en demande encore une, lue par `maj.ps1`.
+- Corrigé : la page affichait « Pico injoignable » en permanence (défaut de la 2.11, jamais publiée).
+
 ## 2.11
 Le MO5, essayé sur du vrai matériel.
 - Prise en main à distance du MO5 : écran, clavier, arrêt d'un programme. Couleurs du MO5 dans la page.

@@ -8,7 +8,6 @@ Commence par l'onglet **Postes** (qui parle ?) puis **Technique** (journal déta
 |---|---|
 | `nanotete.local` ne répond pas | Utilise l'adresse IP (dans `ip.txt`). Certains réseaux et téléphones bloquent les noms en `.local`. |
 | Pas de WiFi | Le Pico ne connaît que le **2,4 GHz**. Relance `wifi.ps1` en USB. Voyant fixe : connecté ; clignotant : il cherche. |
-| « Clé demandée » | `copie-cle.cmd`, puis colle dans la page. |
 | « Il manque les fichiers système » | Étape 5 de l'[installation](INSTALLATION.md#5-installer-les-fichiers-système). |
 | « Les disquettes sont illisibles » | Rien n'a été effacé. Débranche et rebranche. Si le message revient : reformate depuis la page, puis restaure une sauvegarde. |
 | « L'ancienne version a été remise » | La mise à jour n'a pas démarré correctement. L'ancienne fonctionne : tu peux réessayer. |

@@ -3,7 +3,7 @@
 import subprocess,sys,time,os,json,shutil,threading,urllib.request,tempfile
 from http.server import *
 from PIL import Image
-ICI=os.path.dirname(os.path.abspath(__file__)); os.chdir(ICI); sys.path.insert(0,ICI+'/..'); sys.dont_write_bytecode=True; T=tempfile.mkdtemp(); open(T+'/cle.txt','w').write('secret12'); os.environ.update(NANOTETE=T,NANOTETE_HOTE='127.0.0.1:8099')
+ICI=os.path.dirname(os.path.abspath(__file__)); os.chdir(ICI); sys.path.insert(0,ICI+'/..'); sys.dont_write_bytecode=True; T=tempfile.mkdtemp(); os.environ.update(NANOTETE=T,NANOTETE_HOTE='127.0.0.1:8099')
 import relais as X
 vus=[]
 class O(BaseHTTPRequestHandler):
@@ -25,7 +25,7 @@ for d in('SYSTEME','RESEAU'):
     for f in sorted(os.listdir('../disques/'+d)): A+=['i',d,f'../disques/{d}/{f}']
 p=subprocess.Popen(['./emu','t','1']+A+['m','1','SYSTEME','m','2','RESEAU','r','1.5','K','47','r','1','k','A','r','6','S','8099','150'],stdout=open('web.log','w'))
 time.sleep(5); threading.Thread(target=X.boucle,args=(140,),daemon=True).start(); time.sleep(2)
-def http(u,b=b''): return urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:8099/'+u,data=b,headers={'X-Cle':'secret12'}),timeout=20).read()
+def http(u,b=b''): return urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:8099/'+u,data=b,headers={'X-NanoTete':'1'}),timeout=20).read()
 n=0
 def photo():
     global n; b=http('ecran?p=1'); im=Image.new('RGB',(320,200)); f,c=b[:8000],b[8000:]

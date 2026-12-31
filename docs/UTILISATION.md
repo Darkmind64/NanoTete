@@ -1,6 +1,6 @@
 # Utilisation
 
-La page <http://nanotete.local/> montre tout à qui est sur ton réseau local. Les **modifications** demandent la clé (`copie-cle.cmd`, puis coller), une seule fois par navigateur.
+La page <http://nanotete.local/> est ouverte à **tout ton réseau local**, sans mot de passe : qui s'y connecte peut lire et effacer les disquettes, imprimer et commander les postes. Ne la rends pas accessible depuis Internet.
 
 ## La page web
 

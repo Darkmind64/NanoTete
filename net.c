@@ -207,7 +207,8 @@ static void request(conn_t *c) {
         int e = travail(op, 0, op == J_IMP_LIRE ? f : d, f, &l);
         if (e) resultat(c, e);
         else reply(c, "200 OK", op == J_LISTE || op == J_IMP_LISTE ? "application/json" : "application/octet-stream", "", (char *)tampon, l, false);
-    } else if (!strncmp(c->hdr, "POST ", 5) && !authorized(c)) text(c, "403 Refuse", "Cle absente ou incorrecte\n");
+    } else if (!strncmp(c->hdr, "POST ", 5) && !(EST("POST /ota") ? authorized(c) : hfind(c, "X-NanoTete:") != NULL))
+        text(c, "403 Refuse", "Cle (mise a jour) ou en-tete X-NanoTete absent\n");      // en-tete maison : un autre site web ne peut pas l'envoyer
     else if (EST("POST /cmd")) { arg(c, "c", d, sizeof d); do_cmd(d[0]); text(c, "200 OK", "ok\n"); }
     else if (EST("POST /heure")) { uint32_t t = arg_n(c, "t"); if (t > 1700000000 && !heure_connue()) heure_regle(t); text(c, "200 OK", "ok\n"); }
     else if (EST("POST /ota")) {

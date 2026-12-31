@@ -28,13 +28,13 @@ Pico toujours en USB :
 .\wifi.ps1
 ```
 
-Le script liste les réseaux **2,4 GHz**, demande le nom et le mot de passe, puis affiche l'adresse du Pico. Le mot de passe va directement dans le Pico : il n'est écrit nulle part sur le PC. Le script crée aussi `cle.txt`, la **clé** qui autorise les modifications.
+Le script liste les réseaux **2,4 GHz**, demande le nom et le mot de passe, puis affiche l'adresse du Pico. Le mot de passe va directement dans le Pico : il n'est écrit nulle part sur le PC. Le script crée aussi `cle.txt`, la **clé** qui autorise la mise à jour du firmware.
 
 Tu peux ensuite alimenter le Pico où tu veux, avec n'importe quel chargeur USB.
 
 ## 4. Ouvrir la page
 
-Va sur <http://nanotete.local/> (ou l'adresse affichée). À la première action, la page demande la clé : lance `copie-cle.cmd`, puis colle.
+Va sur <http://nanotete.local/> (ou l'adresse affichée).
 
 ## 5. Installer les fichiers système
 
