@@ -48,7 +48,7 @@
 | Arrêt du serveur ou redémarrage du Pico pendant qu'un poste travaille | ✅ sur du vrai matériel |
 | Gros volumes, disque plein, coupures de courant | ⚠️ testé en simulation |
 | MO5 + BASIC réseau, NRDOS, prise en main | ✅ sur du vrai matériel |
-| MO5 : LOGO dans la cartouche de 64 Ko | ⚠️ écrit, jamais essayé |
+| MO5 : LOGO dans la cartouche de 64 Ko | ✅ démarre sur du vrai matériel ; ❌ pas de fichiers (il demande un lecteur Thomson, que le serveur n'imite pas) ni de prise en main |
 | MO5 : `NODE:` ou `CLONE` vers un poste éteint | ❌ fige le MO5 au bout de 18 s (le TO7/70 rend l'erreur 53) |
 | Plusieurs postes en même temps | ❌ prévu, jamais essayé |
 | LOGO et LSE réseau | ❌ ne tiennent pas en mémoire sur le TO7/70 |

@@ -5,7 +5,7 @@ Le MO5, essayé sur du vrai matériel.
 - Prise en main à distance du MO5 : écran, clavier, arrêt d'un programme. Couleurs du MO5 dans la page.
 - Les programmes de la disquette RESEAU marchent sur TO7/70 et MO5.
 - Un poste éteint ou débranché disparaît de la page au bout d'une minute environ (tant qu'elle est ouverte).
-- Fichiers binaires « étendus » du MO5 (LOGO dans la cartouche de 64 Ko) ; sans cartouche, le poste revient au menu. Chargement réel non essayé.
+- Fichiers binaires « étendus » du MO5 (LOGO dans la cartouche de 64 Ko) ; sans cartouche, ou si elle relit mal, le poste revient au menu.
 - `systeme.py` corrige aussi le siècle de `DATE$` dans le BASIC du MO5, et prend `LOGO.MO5`.
 
 ## 2.10
