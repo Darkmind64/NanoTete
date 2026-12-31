@@ -1,0 +1,8 @@
+NANORESEAU
+"IA","Parle à l'IA du PC"
+"INFOS","Météo, actualités, agenda"
+"MESSAGE","Messagerie avec le serveur"
+"SERPENT","Jeu du serpent, scores partagés"
+"VOIR","Galerie d'images"
+"REPERT","Répertoire téléphonique"
+"HORLOGE","Horloge du réseau"

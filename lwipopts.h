@@ -1,0 +1,41 @@
+#pragma once
+#define NO_SYS 1
+#define LWIP_SOCKET 0
+#define LWIP_NETCONN 0
+#define MEM_LIBC_MALLOC 0
+#define MEM_ALIGNMENT 4
+#define MEM_SIZE 32000
+#define MEMP_NUM_TCP_SEG 48
+#define MEMP_NUM_TCP_PCB 10
+#define MEMP_NUM_SYS_TIMEOUT 18
+#define PBUF_POOL_SIZE 24
+#define LWIP_ARP 1
+#define LWIP_ETHERNET 1
+#define LWIP_ICMP 1
+#define LWIP_RAW 1
+#define LWIP_IPV4 1
+#define LWIP_TCP 1
+#define LWIP_UDP 1
+#define LWIP_DNS 1
+#define LWIP_DHCP 1
+#define LWIP_IGMP 1
+#define LWIP_MDNS_RESPONDER 1
+#define LWIP_NUM_NETIF_CLIENT_DATA 2
+#define MDNS_MAX_SERVICES 1
+#define TCP_MSS 1460
+#define TCP_WND (8 * TCP_MSS)
+#define TCP_SND_BUF (8 * TCP_MSS)
+#define TCP_SND_QUEUELEN 32
+#define LWIP_TCP_KEEPALIVE 1
+#define LWIP_NETIF_STATUS_CALLBACK 1
+#define LWIP_NETIF_LINK_CALLBACK 1
+#define LWIP_NETIF_HOSTNAME 1
+#define LWIP_NETIF_TX_SINGLE_PBUF 1
+#define DHCP_DOES_ARP_CHECK 0
+#define LWIP_DHCP_DOES_ACD_CHECK 0
+#define LWIP_CHKSUM_ALGORITHM 3
+#define LWIP_STATS 0
+#define SNTP_SERVER_DNS 1
+#define SNTP_UPDATE_DELAY 3600000
+void heure_regle(unsigned long utc);
+#define SNTP_SET_SYSTEM_TIME(s) heure_regle(s)

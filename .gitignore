@@ -1,0 +1,27 @@
+# fichiers d'epoque : jamais dans le depot
+files_prive.h
+disques/*
+!disques/RESEAU/
+*.360
+*.zip
+# donnees personnelles
+cle.txt
+ip.txt
+relais.json
+relais_etat.json
+relais.log*
+sauvegardes/
+impressions/
+capture_*.txt
+# fabrique
+build/
+*.bin
+*.crc
+*.uf2
+page.h
+__pycache__/
+essais/theodore/
+essais/inc/
+essais/emu
+essais/ecrans.png
+essais/web.log

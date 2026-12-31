@@ -1,0 +1,19 @@
+name: Tests
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    env:
+      O: -g -w -fsanitize=address,undefined -DLFS_NO_DEBUG -DLFS_NO_ERROR -DLFS_NO_WARN
+    steps:
+      - uses: actions/checkout@v4
+      - name: Protocole et fichiers
+        run: gcc $O -o ts test/test_server.c lfs/lfs.c lfs/lfs_util.c -lm && ./ts
+      - name: Disquettes
+        run: gcc $O -DLFS_NO_ASSERT -o td test/test_disques.c lfs/lfs.c lfs/lfs_util.c && ASAN_OPTIONS=detect_leaks=0 ./td disques
+      - name: Gardien
+        run: gcc $O -o tg test/test_gardien.c && ./tg
+      - name: Relais
+        run: python3 test/test_relais.py

@@ -1,0 +1,5 @@
+// node test_basic.js fichiers... : jetons -> texte -> jetons doit redonner le programme (adresses de chainage exclues)
+const fs=require("fs"),vm=require("vm");vm.runInThisContext(fs.readFileSync(__dirname+"/../basic.js","utf8").replace(/^const /m,"var "));
+const lignes=b=>{const o=[];let i=3;while(b[i]|b[i+1]){let j=i+4;while(j<b.length&&b[j]){j+=b[j]==255?2:1}o.push([...b.slice(i+2,j)]);i=j+1;if(i+1>=b.length)break}return o};
+let ok=0,ko=0;const ex={};for(const f of process.argv.slice(2)){const b=fs.readFileSync(f).subarray(128);if(b[0]!=255)continue;let bad=0;try{const t=detok(b),x=lignes(b),y=lignes(tok(t)),T=t.split("\n");for(let i=0;i<x.length;i++)if(String(x[i])!=String(y[i])){bad++;if(Object.keys(ex).length<14)ex[f.split("/").slice(-2).join("/")+bad]=[T[i].slice(0,150),Buffer.from(x[i]).toString("hex").slice(0,160),Buffer.from(y[i]||[]).toString("hex").slice(0,160)]}}catch(e){bad=1;ex[f]=e.message}bad?ko++:ok++}
+console.log(ok+" identiques, "+ko+" differents");for(const k in ex)console.log(k,ex[k]);

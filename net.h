@@ -1,0 +1,35 @@
+#pragma once
+#include <stdint.h>
+#include <stdbool.h>
+#include <stddef.h>
+#define VERSION "2.9"
+#define TAMPON 65536
+extern uint8_t tampon[TAMPON];       // echanges avec le coeur 1
+enum { J_LISTE, J_LIRE, J_ECRIRE, J_SUPPR, J_RENOMME, J_DISQUE, J_OTE_DISQUE, J_MONTE, J_IMP_LISTE, J_IMP_LIRE, J_IMP_SUPPR,
+       J_MESSAGE, J_PROGRAMME, J_MODULE, J_ECRAN, J_TABLEAU, J_SCRIPT, J_TELE, J_STOP, J_MODE, J_PROTEGE, J_IMPRIME, J_FORMATE, J_CONFIRME };
+#define XIP_BRUT (XIP_BASE + 0x400000u)      // toute la flash, sans la traduction de l'emplacement courant
+void flash_efface(uint32_t off);             // un secteur, une page ; coeur 1, ou coeur 0 une fois le coeur 1 arrete
+void flash_page(uint32_t off, const uint8_t *p);
+bool gardien_essai(void);
+int gardien_echecs(void);
+int gardien_case(void);
+void gardien_confirme(void);
+extern uint32_t travail_pos;         // position dans le fichier pour le prochain travail, remise a 0 ensuite
+bool travail_libre(void);
+int travail(int op, int n, const char *a, const char *b, uint32_t *len);   // 0, code nanoreseau, -1 poste muet, -2 delai
+size_t tableau_json(char *b, size_t max);
+void heure_regle(unsigned long utc);
+bool heure_connue(void);
+void out(const char *fmt, ...) __attribute__((format(printf, 1, 2)));   // USB + journal web
+void do_cmd(int c);                 // commandes d'une lettre
+void state_json(char *b, size_t n);
+size_t suivi_json(uint32_t n, char *b, size_t max);
+void safe_stop(void);               // coupe l'emission et le coeur 1 avant toute ecriture flash
+uint32_t log_total(void);
+size_t log_read(uint32_t *from, char *dst, size_t max);
+size_t cap_read(uint32_t from, char *dst, size_t max);
+void net_init(void);
+void net_poll(void);
+bool net_config_char(int c);        // lit une ligne de configuration recue par USB
+void net_status(void);
+void net_scan(void);

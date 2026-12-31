@@ -1,0 +1,113 @@
+# Utilisation
+
+La page <http://nanotete.local/> montre tout à qui est sur ton réseau local. Les **modifications** demandent la clé (`copie-cle.cmd`, puis coller), une seule fois par navigateur.
+
+## La page web
+
+### Postes
+![Postes](images/web_postes.png)
+
+Les machines branchées et tout ce qu'elles demandent, en direct. **Voir l'écran** prend une copie, **Suivre** la rafraîchit, **Menu** renvoie le poste au menu du nanoréseau.
+
+### Serveur
+![Serveur](images/web_serveur.png)
+
+L'écran du PC d'autrefois. Clique dedans, puis tape l'initiale d'un menu ou utilise les flèches ; Entrée valide, Échap revient.
+
+| Menu | Rôle |
+|---|---|
+| CATALOGUE | Liste une disquette. Filtre : `B:*.BAS`. `/P` pour le détail |
+| FICHIERS | Mode temporaire ou définitif, suppression des temporaires, protection en écriture |
+| DIFFUSION | Envoie un programme ou un langage à un poste ou à tous |
+| SYSTEME | Disque par défaut, changement de disquette, état du réseau |
+| IMPRESSION | Imprime un fichier, gère la file d'attente |
+| QUITTER | **Arrête vraiment le réseau** et donne une invite de commandes |
+
+À l'invite : `DIR`, `TYPE`, `COPY`, `REN`, `DEL`, `A:` à `J:`, `HELP`, et `NR` pour relancer le réseau. **F2** affiche en direct ce que demandent les postes.
+
+### Prise en main
+![Prise en main](images/web_main.png)
+
+L'écran du **TO7/70** (pas du MO5) et ton clavier à la place du sien. Compte environ 20 touches par seconde. « Arrêter le programme » équivaut à CNT-C. Le poste est un peu ralenti pendant ce temps ; choisis « Écran lent » pour un jeu.
+
+### Programmer
+![Programmer](images/web_programmer.png)
+
+Un éditeur pour les programmes BASIC, avec accents, renumérotation, et **Enregistrer et lancer** sur le poste de ton choix. Les programmes protégés par leur éditeur (`SAVE ,P`) se lancent mais ne s'ouvrent pas : la protection est respectée.
+
+### Disques
+![Disques](images/web_disques.png)
+
+Choisis la disquette de chaque lecteur, dépose des fichiers à la souris :
+
+| Tu déposes | Il se passe |
+|---|---|
+| un `.BAS`, un `.TXT`, des données | converti au format nanoréseau si besoin |
+| une image (photo, dessin) | convertie en `.MAP` 16 couleurs pour le TO7/70 |
+| une disquette `.360`, `.img`, `.ima` | recopiée dans une nouvelle disquette |
+| une sauvegarde `.zip` | restaurée |
+
+**Créer le menu** fabrique `MENU.DAT` et `DEPART.BAS` pour la disquette affichée. **Tout sauvegarder** télécharge un `.zip`.
+
+### Messages, Imprimante, Technique
+Le tableau partagé par les postes, l'envoi d'un texte à l'écran d'un poste, les listings reçus, et le journal détaillé des trames.
+
+## Sur le TO7/70
+
+La disquette `RESEAU` contient :
+
+| Programme | Rôle |
+|---|---|
+| `DEPART` | le menu, lancé automatiquement |
+| `IA` | poser une question à une IA (relais) |
+| `INFOS` | météo, actualités, agenda (relais) |
+| `MESSAGE` | messagerie entre postes et serveur |
+| `SERPENT` | un jeu, avec scores partagés |
+| `VOIR` | affiche les images `.MAP` |
+| `REPERT` | un répertoire téléphonique partagé (fichier indexé) |
+| `HORLOGE` | une horloge à aiguilles, à l'heure du réseau |
+
+En BASIC, le réseau s'utilise comme des lecteurs de disquettes :
+
+```basic
+DIR "1:"                  catalogue ; "0:" est le lecteur A, "1:" le B (par défaut), "2:" le C...
+SAVE "ESSAI"              enregistre sur le lecteur par défaut
+LOAD "ESSAI",R            charge et lance
+OPEN "O",1,"NOTES.DAT"    fichier de données
+LIST "SPOO:"              imprime le programme sur le serveur
+OPEN "O",1,"SPOO:"        imprime depuis un programme
+SYSTEM                    retour au menu du nanoréseau
+```
+
+## Sauvegarder et restaurer
+
+- `sauvegarde.ps1` copie toutes les disquettes dans `sauvegardes`, et ne garde que ce qui a changé.
+- Pour restaurer, dépose le `.zip` dans l'onglet **Disques**.
+
+## Le relais, sur le PC
+
+Un petit programme Python, facultatif, qui relie le Pico au monde moderne. Il lui faut Python 3 sur un PC Windows allumé, et rien d'autre à installer.
+
+```powershell
+.\installe-relais.ps1            # démarre maintenant et à chaque ouverture de session
+.\installe-relais.ps1 -Retire    # l'enlève
+```
+
+- **IA** : installe [Ollama](https://ollama.com) et un modèle, par exemple `ollama pull gemma4:12b`. Tape ta question dans le programme `IA` ; `NOUVEAU` change de sujet. Tout reste sur ton PC. Une IA se trompe parfois : vérifie ce qui compte.
+- **Météo** : programme `INFOS`, choix 4 pour donner ta ville. Données : [Open-Meteo](https://open-meteo.com).
+- **Actualités** : les titres d'un flux RSS, franceinfo par défaut.
+- **Agenda** : `agenda.ps1` demande l'adresse iCal secrète de ton agenda. Elle est écrite en clair dans `relais.json` : ne partage pas ce fichier.
+- **Impressions** : chaque listing devient un PDF dans le dossier `impressions`. Sur l'imprimante réseau n° 1, 2 ou 3, il sort **aussi sur papier**, sur l'imprimante par défaut de Windows ; la n° 0 fait seulement le PDF.
+
+Réglages, dans `relais.json`, à côté du dossier `nanotete` :
+
+| Clé | Sens |
+|---|---|
+| `modele`, `ollama` | modèle et adresse d'Ollama |
+| `ville`, `lat`, `lon` | remplis par le choix 4 du programme `INFOS` |
+| `actus` | adresse du flux RSS |
+| `agenda` | rempli par `agenda.ps1` |
+| `imprimante` | nom d'une imprimante Windows ; vide : celle par défaut |
+| `pdf` | `false` pour ne plus faire de PDF |
+
+Journal : `relais.log`.

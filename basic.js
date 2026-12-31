@@ -1,0 +1,13 @@
+// BASIC 1.0 nanoreseau : jetons <-> texte. Les octets non ASCII passent tels quels (latin1), sauf les accents 22+x+lettre.
+const KS="END FOR NEXT DATA DIM READ LET GO RUN IF RESTORE RETURN REM ' STOP ELSE TRON TROFF DEFSTR DEFINT DEFSNG DEFDBL ON WAIT ERROR RESUME AUTO DELETE LOCATE CLS CONSOLE PSET MOTOR SKIPF EXEC BEEP COLOR LINE BOX UNMASK ATTRB DEF POKE PRINT CONT LIST CLEAR WHILE WEND NEW SAVE LOAD MERGE OPEN CLOSE INPEN PEN PLAY TAB( TO SUB FN SPC( USING USR ERL ERR OFF THEN NOT STEP + - * / ^ AND OR XOR EQV IMP MOD @ > = < CLONE TEMP KILL NAME FIELD LSET RSET PUT GET PICTURE DEVICE DIR FILES WRITE DOS SYSTEM COPY CIRCLE PAINT DRAW RENUM SWAP".split(" "),
+KF="SGN INT ABS FRE SQR LOG EXP COS SIN TAN PEEK LEN STR$ VAL ASC CHR$ EOF CINT CSNG CDBL FIX HEX$ OCT$ STICK STRIG GR$ LEFT$ RIGHT$ MID$ INSTR VARPTR RND INKEY$ INPUT CSRLIN POINT SCREEN POS PTRIG DSKF CVI CVS CVD MKI$ MKS$ MKD$ LOC LOF SPACE$ STRING$ TIME$ DATE$ NET$ INNODE$".split(" ");
+function detok(b){let i=3,o="";const f=Math.min(b.length,3+(b[1]<<8|b[2]));while(i+4<f&&(b[i]|b[i+1])){o+=(b[i+2]<<8|b[i+3])+" ";i+=4;let q=0,lit=0;while(i<f&&b[i]){const c=b[i++];
+if(c==34)q^=1;if(q||lit||c<128){if(c==58&&!q&&(b[i]==141||b[i]==143)&&!lit)continue;o+=String.fromCharCode(c);continue}
+if(c==255){o+=KF[b[i++]-128]||"?";continue}o+=KS[c-128]||"?";if(c==140||c==141)lit=1}i++;o+="\n"}return o}
+function tok(t){const L=[];for(const l of t.split("\n")){if(!l.trim())continue;const m=/^\s*(\d+) ?(.*)$/.exec(l);if(!m||+m[1]>63999)throw Error("Ligne sans numéro correct : "+l.slice(0,40));L.push([+m[1],m[2]])}
+const vus=new Map(L);const o=[];let a=0x2601;for(const[n,s]of[...vus].sort((x,y)=>x[0]-y[0])){const l=[];let i=0,q=0,data=0;while(i<s.length){const c=s[i],k=s.charCodeAt(i);
+if(c=='"'){q^=1;l.push(k);i++;continue}if(q){l.push(k);i++;continue}if(data){if(c==":")data=0;l.push(k);i++;continue}if(k==32){l.push(k);i++;continue}
+if(c=="?"){l.push(0xAB);i++;continue}if(c=="'"){l.push(58,141,...[...s.slice(i+1)].map(x=>x.charCodeAt(0)));break}
+const r=s.slice(i,i+8).toUpperCase();let j=KS.findIndex(w=>r.startsWith(w)),v=0;if(j<0){j=KF.findIndex(w=>r.startsWith(w));v=1}
+if(j<0){const m=/^[A-Za-z][A-Za-z0-9]*|^[^]/.exec(s.slice(i))[0];l.push(...[...m.toUpperCase()].map(x=>x.charCodeAt(0)));i+=m.length;continue}const w=(v?KF:KS)[j];if(w=="ELSE")l.push(58);if(v)l.push(255);l.push(128+j);i+=w.length;if(w=="DATA")data=1;if(w=="REM"){l.push(...[...s.slice(i)].map(x=>x.charCodeAt(0)));break}}
+if(l.length>250)throw Error("Ligne "+n+" trop longue");a+=l.length+5;o.push(a>>8,a&255,n>>8,n&255,...l,0)}o.push(0,0);return Uint8Array.from([255,o.length>>8,o.length&255,...o])}

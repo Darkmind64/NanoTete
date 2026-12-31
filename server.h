@@ -1,0 +1,252 @@
+// Tete de reseau : protocole d'apres le manuel technique du Nanoreseau et la these de P. Loosfelt.
+// Pas de materiel ici : les fonctions hal_* sont fournies par main.c ou par le test sur PC.
+#pragma once
+#include <stdint.h>
+#include <stdbool.h>
+#include <string.h>
+#include "files.h"
+#include "fic.h"
+
+void hal_send3(uint8_t dst, uint8_t ctrl, uint32_t gap, int lead);  // trame de 3 octets
+void hal_prep(const uint8_t *d, size_t n, int lead);                // encode a l'avance une trame longue
+void hal_fire(uint32_t gap);                                        // l'emet
+void hal_echo_tx(uint32_t gap, uint32_t len);                       // horloge seule
+bool hal_echo_rx(uint32_t timeout);                                 // attend horloge puis silence
+int  hal_recv(uint8_t *b, size_t max, uint32_t timeout);            // trame valide pour nous, -1 sinon
+void hal_wait(uint32_t us);
+
+enum { S_APPEL, S_INIT, S_DEMANDE, S_CHARGE, S_CHARGE_OK, S_LANCE, S_LIBERE, S_REPRISE, S_ECHEC, S_REFUS, S_INCONNU, S_MESSAGE, S_LISTING, S_DIFFUSE, S_ECRAN, S_SERVI };
+enum { P_ABSENT, P_CONNEXION, P_ATTENTE, P_CHARGE, P_ACTIF, P_ERREUR, P_LIBRE };
+void hal_evt(uint8_t type, uint8_t poste, uint32_t a, uint32_t b, const char *txt);
+
+typedef struct {
+    uint8_t  etat, ord;
+    char     fichier[13];
+    uint32_t fait, total, appels, reprises, vu_ms;
+} poste_t;
+static volatile poste_t postes[32];
+static volatile bool s_muet;                        // prise en main : rien dans les journaux
+static bool t_ok[32];                               // moniteur reconnu ; oublie quand le poste redemarre
+
+typedef struct { uint8_t p, n, clen, ord, appl; bool force; uint8_t cons[64]; } lien_t;     // liaison en cours
+static uint8_t s_buf[1100], s_rx[1100];
+static const uint8_t S_GAP[5] = { 40, 70, 110, 25, 160 };
+
+#define S_BLOC 1024
+
+static bool s_ack(lien_t *l, uint8_t want, uint8_t mask) {
+    int n = hal_recv(s_rx, sizeof s_rx, 12000);
+    return n == 3 && s_rx[2] == l->p && (s_rx[1] & mask) == want;
+}
+static void s_retry(lien_t *l, const char *quoi, int essai) {
+    postes[l->p].reprises++;
+    if (!s_muet) hal_evt(S_REPRISE, l->p, essai + 1, l->n, quoi);
+    hal_wait(4000);
+}
+// Echange double : ordre, echo du poste, trame longue, acquit (E0 + numero du courrier suivant)
+// L'ordre porte la longueur / 4 pour une consigne (pilote CTNR3.SYS, 0273h), le numero de courrier sinon.
+static bool s_double(lien_t *l, uint8_t ordre, const uint8_t *d, size_t n, const char *quoi) {
+    uint8_t suiv = (l->n + 1) & 7;
+    uint8_t c = ordre | (ordre == 0xD0 ? n / 4 : l->n);
+    s_buf[0] = l->p; s_buf[1] = l->n; s_buf[2] = 0;
+    memcpy(s_buf + 3, d, n);
+    for (int e = 0; e < 6; e++) {
+        hal_prep(s_buf, n + 3, e & 1 ? 16 : 10);
+        hal_send3(l->p, c, 160, e & 1 ? 20 : 10);
+        if (hal_echo_rx(6000)) {
+            hal_fire(S_GAP[e % 5]);
+            if (s_ack(l, 0xE0 | suiv, 0xFF)) { l->n = suiv; return true; }
+            s_retry(l, quoi, e);
+        } else s_retry(l, "pas d'echo", e);
+    }
+    return false;
+}
+static uint8_t s_cta;                                   // code tache application de la prochaine consigne
+static bool s_consigne(lien_t *l, uint8_t ctr, uint16_t nb, uint8_t page, uint16_t adr, const uint8_t *dk, size_t ndk) {
+    uint8_t c[64] = { ctr, s_cta, nb >> 8, nb, page, adr >> 8, adr, l->ord, l->appl };
+    if (ndk > 48) return false;
+    if (ndk) memcpy(c + 9, dk, ndk);
+    return s_double(l, 0xD0, c, (9 + ndk + 3) & ~3u, "consigne");
+}
+static bool s_libere(lien_t *l) {
+    for (int e = 0; e < 5; e++) {
+        hal_send3(l->p, 0xC0, 160, e & 1 ? 20 : 10);
+        if (s_ack(l, 0xE0, 0xF0)) return true;
+        s_retry(l, "deconnexion", e);
+    }
+    return false;
+}
+static bool s_echec(lien_t *l, const char *quoi) {
+    postes[l->p].etat = P_ERREUR;
+    hal_evt(S_ECHEC, l->p, l->n, 0, quoi);
+    s_libere(l);
+    return false;
+}
+static bool s_compte_rendu_n(lien_t *l, const uint8_t *d, size_t n) {
+    if (!s_consigne(l, 6, 0, 0, 0, d, n)) return s_echec(l, "compte rendu");
+    hal_wait(1200);                                 // le poste recopie le compte rendu avant de reecouter la ligne
+    if (!s_libere(l)) return s_echec(l, "liberation");
+    postes[l->p].etat = P_ACTIF;
+    hal_evt(d[0] && d[0] != E_FIN && d[0] != E_FINCAT && d[0] != E_FINSPOOL ? S_REFUS : S_SERVI, l->p, d[0], l->cons[0] << 8 | l->cons[1], "");
+    return true;
+}
+static bool s_compte_rendu(lien_t *l, uint8_t code) { return s_compte_rendu_n(l, &code, 1); }
+static const fichier_t *s_cherche(const char *nom11) {
+    for (int i = 0; i < NB_FICHIERS; i++) if (!memcmp(FICHIERS[i].nom, nom11, 11)) return &FICHIERS[i];
+    return NULL;
+}
+// Transferts avec la memoire du poste, par blocs. L'adresse et la page sont celles de sa consigne.
+static uint8_t s_blk[S_BLOC];
+static bool s_vers_poste(lien_t *l, uint8_t page, uint16_t adr, const uint8_t *d, uint32_t n) {
+    return s_consigne(l, 0, n, page, adr, NULL, 0) && s_double(l, 0x80, d, n, "bloc de donnees");
+}
+static bool s_du_poste(lien_t *l, uint8_t page, uint16_t adr, uint8_t *d, uint32_t n) {
+    if (!s_consigne(l, 0, n, page, adr, NULL, 0)) return false;
+    for (int e = 0; e < 6; e++) {
+        hal_send3(l->p, 0xB0 | l->n, 160, e & 1 ? 20 : 10);
+        int r = hal_recv(s_rx, sizeof s_rx, 12000 + n * 20);
+        if (r == (int)n + 3 && s_rx[2] == l->p && (s_rx[1] & 7) == l->n) { memcpy(d, s_rx + 3, n); l->n = (l->n + 1) & 7; return true; }
+        s_retry(l, "lecture du poste", e);
+    }
+    return false;
+}
+static void s_joli(const char *n, char *o) {        // "MENU    TO7" -> "MENU.TO7"
+    int k = 0;
+    for (int i = 0; i < 8 && n[i] != ' '; i++) o[k++] = n[i] >= 32 && n[i] < 127 ? n[i] : '?';
+    o[k++] = '.';
+    for (int i = 8; i < 11 && n[i] != ' '; i++) o[k++] = n[i] >= 32 && n[i] < 127 ? n[i] : '?';
+    o[k] = 0;
+}
+// Module executable : integre au firmware ou pris sur un disque
+typedef struct { const uint8_t *mem; uint32_t taille; lfs_file_t f; char nom[13]; } src_t;
+static src_t s_src;
+static bool s_src_lire(uint32_t p, uint8_t *b, uint32_t n) {
+    if (p + n > s_src.taille) return false;
+    if (s_src.mem) { memcpy(b, s_src.mem + p, n); return true; }
+    return lfs_file_seek(&fs, &s_src.f, p, LFS_SEEK_SET) >= 0 && lfs_file_read(&fs, &s_src.f, b, n) == (int)n;
+}
+static bool s_src_ouvrir(uint8_t disque, const uint8_t *nom11) {
+    char ch[40];
+    s_joli((const char *)nom11, s_src.nom);
+    s_src.mem = NULL;
+    if (fs_ok && !f_chemin(disque ? disque : 1, nom11, ch) && f_open1(&s_src.f, ch, LFS_O_RDONLY) >= 0) { s_src.taille = lfs_file_size(&fs, &s_src.f); return true; }
+    const fichier_t *f = s_cherche((const char *)nom11);        // secours : modules systeme du firmware
+    if (!f) return false;
+    s_src.mem = f->data; s_src.taille = f->taille;
+    return true;
+}
+static void s_src_fermer(void) { if (!s_src.mem) lfs_file_close(&fs, &s_src.f); }
+// Charge la source ouverte dans le poste puis la lance
+static bool s_charge0(lien_t *l) {
+    volatile poste_t *P = &postes[l->p];
+    uint32_t total = 0, exec = 0x10000;
+    uint8_t appl = 0, octet = 0, r[6];
+    for (uint32_t p = 128; s_src_lire(p, r, 6); ) {                 // controle complet avant d'ecrire
+        uint32_t n = r[1] << 8 | r[2];
+        if (r[0] == 1) { appl = r[2]; octet = r[3]; p += 38; }
+        else if (r[0] == 2 && p + 6 + n <= s_src.taille) { if (r[5]) break; total += n; p += 6 + n; }
+        else { if (r[0] == 3 && !r[5]) exec = r[3] << 8 | r[4]; break; }
+    }
+    if (exec > 0xFFFF || !total) { hal_evt(S_ECHEC, l->p, E_BINAIRE, 0, s_src.nom); return s_compte_rendu(l, E_BINAIRE); }
+
+    for (int i = 0; i < 13; i++) P->fichier[i] = s_src.nom[i];
+    P->fait = 0; P->total = total; P->etat = P_CHARGE;
+    f_quitte(l->p);
+    f_com[l->p][0] = l->ord; f_com[l->p][1] = appl;
+    hal_evt(S_CHARGE, l->p, total, 0, s_src.nom);
+    for (uint32_t p = 128; s_src_lire(p, r, 6) && r[0] != 3; ) {
+        if (r[0] == 1) { p += 38; continue; }
+        uint32_t n = r[1] << 8 | r[2], adr = r[3] << 8 | r[4];
+        for (uint32_t o = 0; o < n; ) {
+            uint32_t k = n - o < S_BLOC ? n - o : S_BLOC;
+            s_src_lire(p + 6 + o, s_blk, k);
+            if (!s_vers_poste(l, 0, adr + o, s_blk, k)) return s_echec(l, "envoi du bloc");
+            o += k; P->fait += k;
+        }
+        p += 6 + n;
+    }
+    hal_evt(S_CHARGE_OK, l->p, total, 0, s_src.nom);
+    if (octet & 0x40) {                             // LDA #appl ; STA code application ; RTS (sequence de NR33)
+        uint8_t c[6] = { 0x86, appl, 0xB7, l->ord == 1 ? 0x1F : 0x5F, 0xF7, 0x39 };
+        if (!s_consigne(l, 2, 0, 0, 0, c, 6)) return s_echec(l, "code application");
+    }
+    uint8_t j[9] = { 0x1A, 0xFF, 0x10, 0xCE, l->ord == 1 ? 0x20 : 0x60, 0xCC, 0x7E, exec >> 8, exec };  // pile propre si le module est impose
+    int d = l->force ? 0 : 6;                       // JMP exec, differe jusqu'a la deconnexion (bit 7)
+    if (!s_consigne(l, 0x82, 0, 0, 0, j + d, 9 - d)) return s_echec(l, "ordre de lancement");
+    if (!s_libere(l)) return s_echec(l, "lancement");
+    P->etat = P_ACTIF;
+    hal_evt(S_LANCE, l->p, exec, 0, s_src.nom);
+    return true;
+}
+static bool s_charge(lien_t *l, uint8_t disque, const uint8_t *nom11) {
+    if (!s_src_ouvrir(disque, nom11)) return false;
+    s_charge0(l);
+    s_src_fermer();
+    return true;
+}
+static void s_systeme(lien_t *l) { if (!s_charge(l, 1, (const uint8_t *)(l->ord == 1 ? "MENU    MO5" : "MENU    TO7"))) s_compte_rendu(l, E_BINAIRE); }
+
+#include "services.h"
+
+static void s_demande(lien_t *l) {
+    const uint8_t *c = l->cons;
+    uint8_t ctr = c[0] & 0x3F, cta = c[1];
+    if (ctr == 0) {                                 // initialisation : signature de l'application
+        static const char *M[] = { "TO7", "MO5", "TO7/70" };
+        hal_evt(S_INIT, l->p, c[7], 0, c[7] < 3 ? M[c[7]] : "?");
+        f_quitte(l->p); t_ok[l->p] = false;
+        if (l->clen >= 41) {
+            const uint8_t *t = NR3_DAT; uint32_t n = NR3_TAILLE; char ch[40]; lfs_file_t f;     // table des signatures : lecteur A, sinon firmware
+            if (fs_ok && !f_chemin(1, (const uint8_t *)"NR3     DAT", ch) && f_open1(&f, ch, LFS_O_RDONLY) >= 0) {
+                int k = lfs_file_read(&fs, &f, s_blk, S_BLOC); lfs_file_close(&fs, &f);
+                uint32_t o = k >= TETE && f_est_nr(s_blk) ? TETE : 0;
+                if (k > (int)o) { t = s_blk + o; n = k - o; }
+            }
+            if (n > 0x1C) for (uint32_t i = 0; i < t[0x1B] && 0x1C + 44 * (i + 1) <= n; i++) {
+                uint8_t s[44]; memcpy(s, t + 0x1C + 44 * i, 44);
+                if (!memcmp(s, c + 9, 32) && s_charge(l, 1, s + 33)) return;
+            }
+            bool mo5 = l->ord == 1 && (c[9] == '?' || (c[9] == 'A' && !c[10])), to7 = l->ord != 1 && !memcmp(c + 9, " BASIC MICROSOFT", 16);
+            if ((mo5 || to7) && s_charge(l, 1, (const uint8_t *)(mo5 ? "MENU    MO5" : "MENU    TO7"))) return;     // sans table : le menu, si un BASIC est present
+        }
+        hal_evt(S_INCONNU, l->p, 0, 0, "");
+        postes[l->p].etat = s_libere(l) ? P_LIBRE : P_ERREUR;
+        return;
+    }
+    char nom[13] = "";
+    if (l->clen >= 21 && ((ctr == 9 && (cta == 55 || cta == 34 || cta == 35 || cta == 36 || cta == 37 || cta == 39 || (cta >= 43 && cta <= 47) || cta >= 64)) || (ctr == 11 && cta > 1)))
+        s_joli((const char *)c + 10, nom);
+    if (ctr != 9 || cta < 40 || cta > 42) hal_evt(S_DEMANDE, l->p, ctr, cta, nom);
+    if (ctr == 9 && cta == 55) {                    // CHBIN
+        if (s_charge(l, c[9], c + 10)) return;
+        hal_evt(S_REFUS, l->p, E_ABSENT, 0, nom);
+        if (c[21]) s_compte_rendu(l, E_ABSENT); else s_systeme(l);
+    } else if (ctr == 9 && cta == 50) s_systeme(l);
+    else s_service(l, ctr, cta);
+}
+// Appel initial recu : [0][F0 + longueur/4][poste]
+static void s_appel(uint8_t ctrl, uint8_t p, uint32_t ms) {
+    lien_t l = { .p = p, .clen = (ctrl & 15) * 4 };
+    if (!p || p > 31 || l.clen < 12) return;
+    volatile poste_t *P = &postes[p];
+    P->vu_ms = ms;
+    static uint8_t essai;
+    static const uint8_t W[3] = { 100, 130, 80 };
+    hal_echo_tx(W[essai % 3], 300);
+    int n = hal_recv(s_rx, sizeof s_rx, 8000);
+    if (n != l.clen + 3 || s_rx[1] || s_rx[2] != p) { essai++; P->etat = P_CONNEXION; return; }
+    memcpy(l.cons, s_rx + 3, l.clen);
+    l.ord = l.cons[7]; l.appl = l.cons[8];
+    P->ord = l.ord; P->appels++; P->etat = P_ATTENTE;
+    if (f_com[p][0] == 0xFF) { f_com[p][0] = l.ord; f_com[p][1] = l.appl; }
+    bool ok = false;
+    for (int e = 0; e < 5 && !ok; e++) {
+        hal_send3(p, 0x90, S_GAP[e], 2);
+        ok = s_ack(&l, 0xA0, 0xF0);
+        if (ok) l.n = s_rx[1] & 7;
+    }
+    hal_evt(S_APPEL, p, ok, l.clen, "");
+    if (!ok) { P->etat = P_ERREUR; return; }
+    s_demande(&l);
+}
+#include "central.h"

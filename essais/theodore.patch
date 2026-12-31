@@ -1,0 +1,40 @@
+--- a/src/motoemulator.c
++++ b/src/motoemulator.c
+@@ -81,6 +81,7 @@
+ // memory
+ char car[CARTRIDGE_MEM_SIZE];   //espace cartouche 4x16K
+ char ram[RAM_SIZE];             //ram 512K
++unsigned char netrom[0x7c0];
+ char port[IO_MEM_SIZE];         //ports d'entree/sortie (0xE7C0 -> 0xE7FF)
+ static char x7da[PALETTE_SIZE]; //stockage de la palette de couleurs
+ // pointers
+@@ -1183,7 +1184,8 @@
+         // e7e0->e7e3: PIA 6821 (RS232/Parellel interfaces)
+         // e7e4->e7ff: Libre pour extension PIA et ACIA
+         default:
+-          if (a < 0xe7c0) return 0;
++          if (a < 0xe7c0) return netrom[a - 0xe000];
++          if (a == 0xe7d8) return 1;
+           if (a < 0xe800) return port[a & 0x3f];
+       }
+       return romsys[a];
+--- a/src/video.c
++++ b/src/video.c
+@@ -209,7 +209,7 @@
+ }
+ 
+ // Creation d'un segment de ligne d'ecran /////////////////////////////////////
+-void Displaysegment(void)
++void Displaysegment(void){} void Displaysegment_(void)
+ {
+   int segmentmax;
+   segmentmax = videolinecycle - 10;
+@@ -225,7 +225,7 @@
+ }
+ 
+ // Changement de ligne ecran //////////////////////////////////////////////////
+-void Nextline(void)
++void Nextline(void){} void Nextline_(void)
+ {
+   pixel_fmt_t *p0, *p1;
+   p1 = pmin + (videolinenumber - 47) * 2 * XBITMAP;
