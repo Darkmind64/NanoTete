@@ -8,7 +8,7 @@
 >
 > Concrètement :
 > - Je ne peux pas garantir la qualité du code, ni répondre à toutes les questions techniques à son sujet.
-> - Il fonctionne **chez moi**, avec **un TO7/70**. Le MO5 et plusieurs postes en même temps n'ont **jamais été essayés sur du vrai matériel**.
+> - Il fonctionne **chez moi**, avec **un TO7/70 et un MO5**, un seul à la fois. Plusieurs postes en même temps n'ont **jamais été essayés sur du vrai matériel**.
 > - La page web n'est **pas faite pour être exposée sur Internet** : pas de HTTPS, et la lecture des fichiers est libre pour toute personne de ton réseau local.
 > - Tu branches un montage maison sur une machine de collection. **Vérifie ton câblage**, garde des sauvegardes, et fais-le à tes risques : aucune garantie, aucune responsabilité.
 >
@@ -47,7 +47,9 @@
 | Relais : agenda | ⚠️ testé seulement en simulation |
 | Arrêt du serveur ou redémarrage du Pico pendant qu'un poste travaille | ✅ sur du vrai matériel |
 | Gros volumes, disque plein, coupures de courant | ⚠️ testé en simulation |
-| MO5 | ❌ prévu, jamais essayé (la prise en main ne marche que sur TO7/70) |
+| MO5 + BASIC réseau, NRDOS, prise en main | ✅ sur du vrai matériel |
+| MO5 : LOGO dans la cartouche de 64 Ko | ⚠️ écrit, jamais essayé |
+| MO5 : `NODE:` ou `CLONE` vers un poste éteint | ❌ fige le MO5 au bout de 18 s (le TO7/70 rend l'erreur 53) |
 | Plusieurs postes en même temps | ❌ prévu, jamais essayé |
 | LOGO et LSE réseau | ❌ ne tiennent pas en mémoire sur le TO7/70 |
 

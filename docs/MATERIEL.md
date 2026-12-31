@@ -55,6 +55,8 @@ Réglages utilisés ici, à confirmer avec la notice de ton boîtier (les modèl
 | Poste | OFF | ON |
 |---|---|---|
 | TO7/70, poste n° 1 | 1 et 7 | les autres |
-| MO5, poste n° 2 (non essayé) | 2 | les autres |
+| MO5, poste n° 2 | 2 | les autres |
+
+Interrupteurs 1 à 5 : numéro du poste en binaire (OFF = 1, le n° 1 vaut 1, le n° 5 vaut 16). 6 : sans effet. 7 : OFF pour un TO7, ON pour un MO5. 8 : toujours ON.
 
 Chaque poste doit avoir un numéro différent, de 1 à 31. Le 0 est le serveur.

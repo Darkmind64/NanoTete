@@ -48,12 +48,12 @@ Quand le serveur s'adresse à un poste (écran, clavier), il termine par une pet
 ### Le serveur appelle un poste
 Il peut le mettre en attente, lire ou écrire sa mémoire, et y faire exécuter quelques octets. C'est ainsi que marchent l'envoi de messages, la diffusion de programmes, la copie d'écran et la prise en main. La numérotation des blocs commence à 0 dans ce sens.
 
-### La prise en main du TO7/70
+### La prise en main
 - **Écran** : lecture des pages forme et couleur, ligne par ligne, en priorité celles qui changent.
-- **Clavier** : le caractère est déposé dans `$6072`, que le moniteur consulte avant de lire le clavier.
-- **Arrêt d'un programme** : le crochet `$6294` du BASIC est détourné environ 60 ms vers le traitement de CNT-C, puis remis en place.
+- **Clavier** : le caractère est déposé dans `$6072`, que le moniteur consulte avant de lire le clavier (`$205D` sur MO5).
+- **Arrêt d'un programme** : le crochet `$6294` du BASIC est détourné environ 60 ms vers le traitement de CNT-C, puis remis en place. Sur MO5, c'est la routine de lecture du texte (`$21AC`, en RAM) qui est détournée de la même façon.
 
-Le serveur vérifie d'abord que le moniteur est bien celui d'un TO7/70, et refuse sinon.
+Le serveur vérifie d'abord que le moniteur est bien celui d'un TO7/70 ou d'un MO5, et refuse sinon.
 
 ## Les services rendus aux postes
 

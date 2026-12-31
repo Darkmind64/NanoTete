@@ -33,7 +33,9 @@ Commence par l'onglet **Postes** (qui parle ?) puis **Technique** (journal déta
 | La date est en 19xx | BASIC installé sans passer par `systeme.py`. |
 | Pas de menu des programmes | Le lecteur B ne contient pas `DEPART.BAS` : mets-y la disquette `RESEAU`. |
 | `Out of Memory` | Programme prévu pour une autre machine ou trop gros sous le BASIC réseau. |
-| LOGO ou LSE refusent de démarrer | Normal sur un TO7/70 : pas assez de mémoire. |
+| LOGO ou LSE refusent de démarrer | Normal sur un TO7/70 : pas assez de mémoire. Sur MO5, LOGO demande la cartouche de 64 Ko ; le journal dit « pas de cartouche de 64 Ko » si elle ne répond pas (les tout premiers MO5 ne la gèrent pas). |
+| `Error 7 in 10` au lancement du menu sur MO5 | `DEPART.BAS` d'avant la 2.11 : remplace-le, sur chaque disquette. |
+| Dessins brouillés sur MO5 | Programme écrit pour le TO7. |
 
 ## Le relais
 

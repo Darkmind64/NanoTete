@@ -61,6 +61,7 @@ typedef struct { uint32_t t, a, b, len; uint8_t type, ok, inv; } ev_t;
 static uint8_t q[Q_SIZE];
 static volatile uint32_t q_w, q_r, q_lost;
 
+static volatile uint32_t page_vue;                 // derniere lecture du suivi par une page
 static volatile bool tete_on = true, want_loop, want_bus, verbeux = true;
 static uint32_t edges[2];          // fronts vus sur GP2 / GP3 (au moins un par passage)
 static hdlc_rx_t dec[2];        // polarite normale / inversee
@@ -284,11 +285,19 @@ static void __not_in_flash_func(core1_main)(void) {
             rx_flush();
         }
 #endif
+        static uint32_t t_pres;
+        if (time_us_32() >> 18 != t_pres) {         // 4 fois par seconde, si une page est ouverte
+            t_pres = time_us_32() >> 18;
+            uint32_t ms = time_us_64() / 1000;
+            for (int i = 1; i < 32; i++) if (s_ailleurs[i]) s_ailleurs[i]--;
+            if (tete_on && page_vue && ms - page_vue < 8000 && s_presence(ms)) rx_flush();
+        }
         if (rx_poll()) {
             uint32_t len = dec[0].len;
             uint8_t d = dec[0].buf[0], c = dec[0].buf[1], p = dec[0].buf[2];
             log_frame(EV_FRAME, dec[0].buf, len, true, false);
             if (tete_on && len == 5 && !d && (c & 0xF0) == 0xF0) { s_appel(c, p, 0); if (p && p < 32) postes[p].vu_ms = time_us_64() / 1000; }
+            else if (len == 5 && d && p && p < 32 && (c & 0xF0) == 0xF0) { s_ailleurs[p] = 8; postes[p].vu_ms = time_us_64() / 1000; }    // 2 s
         }
         if (want_loop || want_bus) {                // essais : on se relit, sans rx_flush
             bool bus = want_bus;
@@ -448,6 +457,7 @@ void do_cmd(int k) {
 }
 #ifndef SIM
 size_t suivi_json(uint32_t n, char *b, size_t max) {
+    page_vue = time_us_64() / 1000;
     size_t l = snprintf(b, max, "{\"ms\":%lu,\"postes\":[", (unsigned long)(time_us_64() / 1000));
     bool v = false;
     for (int i = 1; i < 32; i++) {

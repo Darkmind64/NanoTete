@@ -28,7 +28,7 @@ L'écran du PC d'autrefois. Clique dedans, puis tape l'initiale d'un menu ou uti
 ### Prise en main
 ![Prise en main](images/web_main.png)
 
-L'écran du **TO7/70** (pas du MO5) et ton clavier à la place du sien. Compte environ 20 touches par seconde. « Arrêter le programme » équivaut à CNT-C. Le poste est un peu ralenti pendant ce temps ; choisis « Écran lent » pour un jeu.
+L'écran du **TO7/70** ou du **MO5** et ton clavier à la place du sien. Compte environ 20 touches par seconde. « Arrêter le programme » équivaut à CNT-C. Le poste est un peu ralenti pendant ce temps ; choisis « Écran lent » pour un jeu.
 
 ### Programmer
 ![Programmer](images/web_programmer.png)

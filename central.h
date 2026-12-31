@@ -1,11 +1,12 @@
 // Ordres donnes au central : le central appelle un poste, le met en attente (code tache 1) puis le pilote
 #pragma once
 #include <stdlib.h>
-static bool s_prend(lien_t *l, uint8_t p) {
+static bool s_prend_n(lien_t *l, uint8_t p, int essais) {
+    if (s_ailleurs[p]) return false;
     const uint8_t c[15] = { p, 0, 0, 1, 0, 0, 0, 0, 0, 0, postes[p].ord, 0 };
     memset(l, 0, sizeof *l);
     l->p = p; l->ord = postes[p].ord;
-    for (int e = 0; e < 40; e++) {
+    for (int e = 0; e < essais; e++) {
         hal_prep(c, 15, 10);
         hal_send3(p, 0xF3, 300, 10);                                // appel initial, 12 octets de consigne
         if (!hal_echo_rx(8000)) { hal_wait(6000 + 731 * (e & 7)); continue; }
@@ -23,13 +24,25 @@ static bool s_prend(lien_t *l, uint8_t p) {
     }
     return false;
 }
+static bool s_prend(lien_t *l, uint8_t p) { return s_prend_n(l, p, 40); }
+// Moniteurs reconnus : GETC rend le caractere en attente ("car") avant de lire le clavier ; "lig" est la ligne du curseur
+typedef struct { uint16_t getc; uint8_t sig[3]; uint16_t car, lig; } moniteur_t;
+static const moniteur_t MONIT[2] = { { 0xF1AF, { 0xD6, 0x72, 0x27 }, 0x6072, 0x601B },      // TO7/70 : LDB <$72 ; BEQ
+                                     { 0xF1FD, { 0x0D, 0x5D, 0x26 }, 0x205D, 0x201B } };    // MO5 : TST <$5D ; BNE
+static bool s_moniteur(lien_t *l, int m) { uint8_t v[3]; return s_du_poste(l, 0, MONIT[m].getc, v, 3) && !memcmp(v, MONIT[m].sig, 3); }
 // Libere un poste que nous avons derange. S'il preparait un appel, notre consigne a remplace la sienne ; la ROM du boitier a un
 // temoin pour cela ($5F59, nul : recommencer), mais elle le remet a 1 en fin de mise en attente et enverrait notre consigne au lieu
 // de la sienne. On lui confie donc un crochet de fin d'echange ($5FF1, actif si $5FF3 n'est pas nul) qui le remet a 0.
 static bool s_rend(lien_t *l) {
-    static const uint8_t c[] = { 0x8E, 0x5F, 0x73, 0xBF, 0x5F, 0xF1, 0x7C, 0x5F, 0xF3, 0x39,               // LDX #crochet ; STX $5FF1 ; INC $5FF3 ; RTS
-                                 0x7D, 0x5F, 0x59, 0x27, 0x06, 0x7F, 0x5F, 0x59, 0x7F, 0x5F, 0xF3, 0x39 };    // appele 2 fois, agit a la 2e
-    if (l->ord != 1) { s_consigne(l, 2, 0, 0, 0, c, sizeof c); hal_wait(300); }
+    // Le boitier d'un MO5 est le meme, 16 Ko plus bas ($1F59...).
+    uint8_t c[] = { 0x8E, 0x5F, 0x73, 0xBF, 0x5F, 0xF1, 0x7C, 0x5F, 0xF3, 0x39,                             // LDX #crochet ; STX $5FF1 ; INC $5FF3 ; RTS
+                    0x7D, 0x5F, 0x59, 0x27, 0x06, 0x7F, 0x5F, 0x59, 0x7F, 0x5F, 0xF3, 0x39 };                   // appele 2 fois, agit a la 2e
+    if (!l->ord && !postes[l->p].appels) {          // le Pico a redemarre sans que le poste se represente : quelle machine ?
+        if (s_moniteur(l, 0)) l->ord = 2; else if (s_moniteur(l, 1)) l->ord = 1; else return s_libere(l);
+        postes[l->p].ord = l->ord;
+    }
+    if (l->ord == 1) for (size_t i = 0; i < sizeof c; i++) if (c[i] == 0x5F) c[i] = 0x1F;
+    s_consigne(l, 2, 0, 0, 0, c, sizeof c); hal_wait(300);
     return s_libere(l);
 }
 // Affiche un texte (code tache 3) : il voyage dans la consigne elle-meme
@@ -60,6 +73,7 @@ static bool c_programme(uint8_t p, uint8_t disque, const uint8_t *nom11) {
 static bool c_module(uint8_t p, uint8_t disque, const uint8_t *nom11) {
     lien_t l;
     if (!s_src_ouvrir(disque, nom11)) return false;
+    if (!s_controle(postes[p].ord)) { s_src_fermer(); return false; }
     // Comme NR33 : pile deplacee dans la page du moniteur, interruptions masquees jusqu'au lancement
     uint8_t z = postes[p].ord == 1 ? 0x20 : 0x60;
     const uint8_t c[] = { 0x34, 0x52, 0x11, 0x8C, z, 0x80, 0x23, 0x06, 0x11, 0x8C, z, 0xCC, 0x23, 0x12, 0x1A, 0xFF, 0xCE, z, 0xAC, 0x86, 0x10,
@@ -68,7 +82,8 @@ static bool c_module(uint8_t p, uint8_t disque, const uint8_t *nom11) {
     bool ok = s_prend(&l, p) && s_consigne(&l, 2, 0, 0, 0, c, sizeof c);
     l.force = true;
     if (ok) hal_wait(500);
-    ok = ok && s_charge0(&l);
+    s_defaut = 0;
+    if (ok && !s_charge0(&l)) { ok = false; if (s_defaut) s_libere(&l); }
     s_src_fermer();
     return ok;
 }
@@ -94,20 +109,59 @@ static bool c_ecran(uint8_t p, uint8_t *b) {
     return c_script(p, s, sizeof s, b, 16000) == 16000;
 }
 
-// ---- prise en main : clavier et ecran (moniteur du TO7/70) ----
-// $6072 : caractere en attente que GETC rend avant de lire le clavier. $601B : ligne du curseur. $6294 : crochet du BASIC
+// Un poste qu'on eteint ne previent pas : ceux qui se taisent sont appeles de temps en temps, seulement si la page est ouverte
+static bool s_presence(uint32_t ms) {
+    static uint32_t dern[32]; static uint8_t manque[32]; static int p;
+    p = p % 31 + 1;
+    volatile poste_t *P = &postes[p];
+    if (P->etat == P_ABSENT && !P->appels) return false;
+    uint32_t t = ms - P->vu_ms < ms - dern[p] ? P->vu_ms : dern[p];
+    if (ms - t < (P->etat == P_ABSENT ? 60000 : manque[p] ? 4000 : 15000)) return false;
+    lien_t l; bool la;
+    dern[p] = ms; s_muet = true;
+    if ((la = s_prend_n(&l, p, 4))) { s_rend(&l); manque[p] = 0; }
+    s_muet = false;
+    if (!la && P->etat != P_ABSENT && ++manque[p] >= 4) { P->etat = P_ABSENT; manque[p] = 0; hal_evt(S_PARTI, p, 0, 0, ""); }
+    return true;
+}
+
+// ---- prise en main : clavier et ecran (moniteurs du TO7/70 et du MO5) ----
+// TO7/70, $6294 : crochet du BASIC
 // appele a chaque instruction, detourne un instant vers $0542 (traitement de CNT-C) pour arreter un programme.
 static bool t_x(lien_t *l, const uint8_t *c, size_t n) { bool ok = s_consigne(l, 2, 0, 0, 0, c, n); hal_wait(300); return ok; }
+static const moniteur_t *t_m;                        // moniteur du poste ouvert
 static int t_ouvre(lien_t *l, uint8_t p) {          // 0, -1 poste muet, E_FONCTION : autre machine
     if (!s_prend(l, p)) return -1;
-    if (t_ok[p]) return 0;
-    static const uint8_t sig[3] = { 0xD6, 0x72, 0x27 };                             // GETC : LDB <$72 ; BEQ
-    uint8_t v[3];
-    if (!s_du_poste(l, 0, 0xF1AF, v, 3)) { s_rend(l); return -1; }
-    if (memcmp(v, sig, 3)) { s_rend(l); return E_FONCTION; }
-    t_ok[p] = true;
-    if (!postes[p].ord) postes[p].ord = 2;          // le Pico a redemarre sans que le poste se represente : c'est bien un TO7/70
+    if (!t_ok[p]) {
+        int m = s_moniteur(l, 0) ? 0 : s_moniteur(l, 1) ? 1 : -1;
+        if (m < 0) { uint8_t v; bool lu = s_du_poste(l, 0, MONIT[0].getc, &v, 1); s_rend(l); return lu ? E_FONCTION : -1; }
+        t_ok[p] = true;
+        if (!postes[p].appels || m) l->ord = postes[p].ord = 2 - m;
+    }
+    t_m = &MONIT[postes[p].ord == 1];
     return 0;
+}
+// MO5 : le BASIC relit son texte par la routine $21AC, en RAM. Elle est detournee vers un morceau place dans une zone libre
+// ($2326), qui saute a CNT-C ($C4A5) des qu'elle est appelee en debut d'instruction (retour en $DF5C).
+static int t_stop5(lien_t *l, uint8_t p) {
+    static const uint8_t trappe[] = { 0x34, 0x10, 0xAE, 0x62, 0x8C, 0xDF, 0x5C, 0x35, 0x10, 0x27, 0x09, 0x0C, 0xB4, 0x26, 0x02, 0x0C, 0xB3, 0x7E, 0x21, 0xB2,
+                                      0xCC, 0x0C, 0xB4, 0xDD, 0xAC, 0x7E, 0xC4, 0xA5 };
+    static const uint8_t pose[] = { 0xCC, 0x7E, 0x23, 0xFD, 0x21, 0xAC, 0x39 }, ote[] = { 0xCC, 0x0C, 0xB4, 0xFD, 0x21, 0xAC, 0x39 };   // 1 seule ecriture ; $21AE reste $26
+    static const uint8_t c3[] = { 0x86, 0x03, 0xB7, 0x20, 0x5D, 0x39 }, sain[] = { 0x0C, 0xB4, 0x26, 0x02, 0x0C, 0xB3, 0xB6 }, rom[] = { 0x9D, 0xAC, 0x8D }, brk[] = { 0x0F, 0x79, 0x1A, 0x01 };
+    uint8_t v[28], z = 0;
+    bool ok = s_du_poste(l, 0, 0x21AC, v, 7), basic = ok && !memcmp(v, sain, 7);
+    basic = basic && s_du_poste(l, 0, 0xDF5A, v, 3) && !memcmp(v, rom, 3) && s_du_poste(l, 0, 0xC4A5, v, 4) && !memcmp(v, brk, 4) && s_du_poste(l, 0, 0x2326, v, 28);
+    if (basic) for (int i = 0; i < 28; i++) z |= v[i];
+    if (basic && (!z || !memcmp(v, trappe, 28)) && s_vers_poste(l, 0, 0x2326, trappe, sizeof trappe)) {
+        t_x(l, pose, sizeof pose); s_rend(l);
+        hal_wait(60000);
+        if (!s_prend(l, p)) return -1;
+        ok = s_du_poste(l, 0, 0x21AC, v, 2);
+        if (ok && v[0] == 0x0C) return s_rend(l) ? 0 : -1;
+        ok = ok && t_x(l, ote, sizeof ote);
+    }
+    ok = ok && t_x(l, c3, sizeof c3);               // le programme attend une saisie, ou ce n'est pas le BASIC
+    return s_rend(l) && ok ? 0 : -1;
 }
 static int t_stop(uint8_t p) {
     static const uint8_t pose[] = { 0xCC, 0xFF, 0xFE, 0xFD, 0x61, 0x2E, 0xCC, 0x05, 0x42, 0xFD, 0x62, 0x95, 0x86, 0x7E, 0xB7, 0x62, 0x94, 0x39 };
@@ -115,6 +169,7 @@ static int t_stop(uint8_t p) {
     static const uint8_t c3[] = { 0x86, 0x03, 0xB7, 0x60, 0x72, 0x39 };
     lien_t l; uint8_t v[4]; int e = t_ouvre(&l, p);
     if (e) return e;
+    if (t_m == &MONIT[1]) return t_stop5(&l, p);
     bool ok = s_du_poste(&l, 0, 0x0542, v, 4), basic = ok && v[0] == 0x0F && v[1] == 0x9C && v[2] == 0x1A && v[3] == 0x01;
     ok = ok && s_du_poste(&l, 0, 0x6294, v, 3); basic = basic && v[0] == 0x39;
     ote[6] = v[1]; ote[7] = v[2];                   // le crochet est remis exactement dans son etat
@@ -131,20 +186,22 @@ static int t_stop(uint8_t p) {
     ok = ok && t_x(&l, c3, sizeof c3);              // le programme attend une saisie, ou ce n'est pas le BASIC
     return s_rend(&l) && ok ? 0 : -1;
 }
-// Tape les touches (une par contact, le TO7 doit reprendre la main pour la lire) puis lit les lignes demandees.
+// Tape les touches (une par contact, le poste doit reprendre la main pour la lire) puis lit les lignes demandees.
 // Reponse : touches prises, ligne du curseur, 0, 0, masque (4 octets), puis 320 octets de forme et 320 de couleur par ligne
 static int t_tele(uint8_t p, const uint8_t *k, uint32_t nk, uint32_t lignes, bool curseur, uint8_t *b, uint32_t *len) {
+    static uint8_t apres[32];                       // MO5 : les touches qui suivent ENTREE se perdent si la ligne n'est pas encore traitee
     lien_t l; uint32_t pris = 0; int e; uint8_t v;
-    for (int t = 0; pris < nk && t < 14; t++) {
+    if (apres[p]) { apres[p]--; nk = 0; }
+    for (int t = 0; pris < nk && t < 14 && !apres[p]; t++) {
         if ((e = t_ouvre(&l, p))) return e;
-        bool ok = s_du_poste(&l, 0, 0x6072, &v, 1);
-        const uint8_t c[] = { 0x86, k[pris], 0xB7, 0x60, 0x72, 0x39 };
-        if (ok && !v && t_x(&l, c, sizeof c)) pris++;
+        bool ok = s_du_poste(&l, 0, t_m->car, &v, 1);
+        const uint8_t c[] = { 0x86, k[pris], 0xB7, t_m->car >> 8, t_m->car, 0x39 };
+        if (ok && !v && t_x(&l, c, sizeof c) && k[pris++] == 13 && t_m == &MONIT[1]) apres[p] = 2;
         s_rend(&l);
         hal_wait(14000);
     }
     if ((e = t_ouvre(&l, p))) return e;
-    if (!s_du_poste(&l, 0, 0x601B, &v, 1)) { s_rend(&l); return -1; }
+    if (!s_du_poste(&l, 0, t_m->lig, &v, 1)) { s_rend(&l); return -1; }
     if (curseur && v < 25) lignes |= 1u << v;
     lignes &= 0x1FFFFFF;
     uint8_t *o = b + 8; bool ok = true;

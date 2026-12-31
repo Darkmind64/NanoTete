@@ -9,7 +9,7 @@ BASIC.TO7 valable l'emporte, et la version du 6 novembre 1986 (basicrom.zip) est
 """
 import io, os, sys, zipfile
 ICI = os.path.dirname(os.path.abspath(__file__))
-VOULUS = ['MENU.TO7', 'BASIC.TO7', 'NRDOS.TO7', 'MENU.MO5', 'BASIC.MO5', 'NRDOS.MO5', 'NR3.DAT']
+VOULUS = ['MENU.TO7', 'BASIC.TO7', 'NRDOS.TO7', 'MENU.MO5', 'BASIC.MO5', 'NRDOS.MO5', 'LOGO.MO5', 'NR3.DAT']
 SIECLE = b'\xcc19\xed\xc1'                          # DATE$ : LDD #"19" -> LDD #"20" 
 
 def fat12(b):
@@ -46,7 +46,7 @@ def main(args):
             b = b[:taille(b)]
             if n != 'NR3.DAT' and b[:8] != b'*NRUSTL*': print(f'{n} ({os.path.basename(a)}) ignore : pas un fichier nanoreseau'); continue
             if n == 'BASIC.TO7' and n in T and len(T[n]) > len(b): continue      # 9728 octets en 1986, 9216 en 1985
-            if n == 'BASIC.TO7' and b.count(SIECLE) == 1: b = b.replace(SIECLE, SIECLE.replace(b'19', b'20'))
+            if n in ('BASIC.TO7', 'BASIC.MO5') and b.count(SIECLE) == 1: b = b.replace(SIECLE, SIECLE.replace(b'19', b'20'))
             T[n] = b
     if not T: sys.exit('Aucun fichier systeme trouve.')
     d = os.path.join(ICI, 'disques', 'SYSTEME'); os.makedirs(d, exist_ok=True)
@@ -56,7 +56,7 @@ def main(args):
     for x in ('TO7', 'MO5'):
         if not {f'MENU.{x}', f'BASIC.{x}'} <= T.keys(): print(f'Attention : il manque de quoi demarrer un {x}.')
     if firmware:
-        m = [n for n in VOULUS if n in T and n != 'NR3.DAT']; l = ','.join
+        m = [n for n in VOULUS if n in T and n not in ('NR3.DAT', 'LOGO.MO5')]; l = ','.join
         s = "// Genere par systeme.py --firmware : fichiers d'epoque, NE PAS PUBLIER\n"
         for i, n in enumerate(m): s += f'static const uint8_t F{i}[] = {{{l(map(str, T[n]))}}};\n'
         s += f"static const uint8_t NR3_DAT[] = {{{l(map(str, T.get('NR3.DAT', bytes(29))))}}};\n#define NB_FICHIERS {len(m)}\nstatic const fichier_t FICHIERS[NB_FICHIERS] = {{\n"

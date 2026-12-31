@@ -19,7 +19,7 @@ bool hal_echo_rx(uint32_t timeout);                                 // attend ho
 int  hal_recv(uint8_t *b, size_t max, uint32_t timeout);            // trame valide pour nous, -1 sinon
 void hal_wait(uint32_t us);
 
-enum { S_APPEL, S_INIT, S_DEMANDE, S_CHARGE, S_CHARGE_OK, S_LANCE, S_LIBERE, S_REPRISE, S_ECHEC, S_REFUS, S_INCONNU, S_MESSAGE, S_LISTING, S_DIFFUSE, S_ECRAN, S_SERVI };
+enum { S_APPEL, S_INIT, S_DEMANDE, S_CHARGE, S_CHARGE_OK, S_LANCE, S_LIBERE, S_REPRISE, S_ECHEC, S_REFUS, S_INCONNU, S_MESSAGE, S_LISTING, S_DIFFUSE, S_ECRAN, S_SERVI, S_PARTI };
 enum { P_ABSENT, P_CONNEXION, P_ATTENTE, P_CHARGE, P_ACTIF, P_ERREUR, P_LIBRE };
 void hal_evt(uint8_t type, uint8_t poste, uint32_t a, uint32_t b, const char *txt);
 
@@ -30,6 +30,7 @@ typedef struct {
 } poste_t;
 static volatile poste_t postes[32];
 static volatile bool s_muet;                        // prise en main : rien dans les journaux
+static volatile uint8_t s_ailleurs[32];             // ce poste en appelle un autre (NODE:, CLONE) : ne pas l'interrompre
 static bool t_ok[32];                               // moniteur reconnu ; oublie quand le poste redemarre
 
 typedef struct { uint8_t p, n, clen, ord, appl; bool force; uint8_t cons[64]; } lien_t;     // liaison en cours
@@ -142,19 +143,41 @@ static bool s_src_ouvrir(uint8_t disque, const uint8_t *nom11) {
     return true;
 }
 static void s_src_fermer(void) { if (!s_src.mem) lfs_file_close(&fs, &s_src.f); }
-// Charge la source ouverte dans le poste puis la lance
-static bool s_charge0(lien_t *l) {
-    volatile poste_t *P = &postes[l->p];
+// Controle la source ouverte avant de deranger le poste. Format etendu du MO5 : pages $80 a $83, les 4 plans de la cartouche de 64 Ko
+static struct { uint32_t total, exec; uint8_t appl, octet; bool carte; } s_mod;
+static uint8_t s_defaut;                            // pourquoi s_charge a renonce : E_ABSENT, E_BINAIRE
+static bool s_controle(uint8_t ord) {
     uint32_t total = 0, exec = 0x10000;
-    uint8_t appl = 0, octet = 0, r[6];
-    for (uint32_t p = 128; s_src_lire(p, r, 6); ) {                 // controle complet avant d'ecrire
+    uint8_t appl = 0, octet = 0, r[6]; bool carte = false;
+    for (uint32_t p = 128; s_src_lire(p, r, 6); ) {
         uint32_t n = r[1] << 8 | r[2];
         if (r[0] == 1) { appl = r[2]; octet = r[3]; p += 38; }
-        else if (r[0] == 2 && p + 6 + n <= s_src.taille) { if (r[5]) break; total += n; p += 6 + n; }
+        else if (r[0] == 2 && p + 6 + n <= s_src.taille) { if (r[5] && (ord != 1 || (r[5] & 0xFC) != 0x80)) break; carte |= r[5]; total += n; p += 6 + n; }
         else { if (r[0] == 3 && !r[5]) exec = r[3] << 8 | r[4]; break; }
     }
-    if (exec > 0xFFFF || !total) { hal_evt(S_ECHEC, l->p, E_BINAIRE, 0, s_src.nom); return s_compte_rendu(l, E_BINAIRE); }
-
+    s_mod.total = total; s_mod.exec = exec; s_mod.appl = appl; s_mod.octet = octet; s_mod.carte = carte;
+    if (exec <= 0xFFFF && total) return true;
+    s_defaut = E_BINAIRE;
+    return false;
+}
+static bool s_plan(lien_t *l, uint8_t v) {          // LDA #v ; STA $A7CB ; RTS
+    const uint8_t c[6] = { 0x86, v, 0xB7, 0xA7, 0xCB, 0x39 };
+    bool ok = s_consigne(l, 2, 0, 0, 0, c, 6);
+    hal_wait(300);
+    return ok;
+}
+// Charge la source ouverte et controlee dans le poste puis la lance
+static bool s_charge0(lien_t *l) {
+    volatile poste_t *P = &postes[l->p];
+    uint32_t total = s_mod.total, exec = s_mod.exec;
+    uint8_t appl = s_mod.appl, octet = s_mod.octet, r[6];
+    if (s_mod.carte) {                              // comme NR33 : la cartouche est-elle la ?
+        uint8_t a[2] = { 0x5A, 0xA5 }, b[2] = { 0, 0 };
+        bool ok = s_plan(l, 0x0C) && s_vers_poste(l, 0, 0xEFFA, a, 2) && s_du_poste(l, 0, 0xEFFA, b, 2);
+        s_plan(l, 0);
+        if (!ok || memcmp(a, b, 2)) { hal_evt(S_ECHEC, l->p, 0, 0, "pas de cartouche de 64 Ko"); s_defaut = E_BINAIRE; return false; }
+    }
+    s_defaut = 0;
     for (int i = 0; i < 13; i++) P->fichier[i] = s_src.nom[i];
     P->fait = 0; P->total = total; P->etat = P_CHARGE;
     f_quitte(l->p);
@@ -163,6 +186,7 @@ static bool s_charge0(lien_t *l) {
     for (uint32_t p = 128; s_src_lire(p, r, 6) && r[0] != 3; ) {
         if (r[0] == 1) { p += 38; continue; }
         uint32_t n = r[1] << 8 | r[2], adr = r[3] << 8 | r[4];
+        if (s_mod.carte && !s_plan(l, r[5] ? 0x0C | (r[5] & 3) : 0)) return s_echec(l, "choix du plan memoire");
         for (uint32_t o = 0; o < n; ) {
             uint32_t k = n - o < S_BLOC ? n - o : S_BLOC;
             s_src_lire(p + 6 + o, s_blk, k);
@@ -185,10 +209,11 @@ static bool s_charge0(lien_t *l) {
     return true;
 }
 static bool s_charge(lien_t *l, uint8_t disque, const uint8_t *nom11) {
+    s_defaut = E_ABSENT;
     if (!s_src_ouvrir(disque, nom11)) return false;
-    s_charge0(l);
+    if (s_controle(l->ord)) s_charge0(l);
     s_src_fermer();
-    return true;
+    return !s_defaut;                               // un echec en cours de route est deja signale
 }
 static void s_systeme(lien_t *l) { if (!s_charge(l, 1, (const uint8_t *)(l->ord == 1 ? "MENU    MO5" : "MENU    TO7"))) s_compte_rendu(l, E_BINAIRE); }
 
@@ -225,8 +250,9 @@ static void s_demande(lien_t *l) {
     if (ctr != 9 || cta < 40 || cta > 42) hal_evt(S_DEMANDE, l->p, ctr, cta, nom);
     if (ctr == 9 && cta == 55) {                    // CHBIN
         if (s_charge(l, c[9], c + 10)) return;
-        hal_evt(S_REFUS, l->p, E_ABSENT, 0, nom);
-        if (c[21]) s_compte_rendu(l, E_ABSENT); else s_systeme(l);
+        uint8_t e = s_defaut;
+        hal_evt(S_REFUS, l->p, e, 0, nom);
+        if (c[21]) s_compte_rendu(l, e); else s_systeme(l);
     } else if (ctr == 9 && cta == 50) s_systeme(l);
     else s_service(l, ctr, cta);
 }
