@@ -1,5 +1,13 @@
 # Versions
 
+## 2.10
+Corrections issues d'une campagne de tests sur un vrai TO7/70.
+- Réponses plus rapides (code de la ligne en mémoire vive) : quelques appels sur cent étaient ratés.
+- Une lecture d'écran à distance pouvait écraser une demande du poste, qui relisait alors l'ancienne réponse.
+- Fichiers à accès direct : écrire au-delà de la fin agrandit le fichier au lieu de donner l'erreur 150.
+- Messages de plus de 47 caractères envoyés à l'écran d'un poste.
+- Page web : plus de réponses coupées quand plusieurs navigateurs l'utilisent en même temps, et un rappel quand un programme est lancé depuis un autre lecteur que B:.
+
 ## 2.9
 Première version publiée. Les fichiers système d'époque ne sont plus dans le firmware : ils se lisent sur la disquette du lecteur A. `systeme.py` les met en place, et la page prévient s'ils manquent.
 

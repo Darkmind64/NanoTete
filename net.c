@@ -72,6 +72,7 @@ enum { C_ENTETE, C_CORPS, C_OTA, C_ENVOI, C_FINI };
 typedef struct {
     struct tcp_pcb *pcb; char hdr[1025]; uint16_t n; uint8_t st, idle; bool fixe, garde;     // garde : occupe le tampon commun
     const char *d; char *copie; uint32_t reste, lu, corps;
+    char tete[320]; uint16_t ntete;
 } conn_t;
 static char body[8300];
 static conn_t *tampon_a;
@@ -108,6 +109,10 @@ static bool arg(conn_t *c, const char *nom, char *o, size_t max) {
 static uint32_t arg_n(conn_t *c, const char *nom) { char t[16]; return arg(c, nom, t, sizeof t) ? strtoul(t, NULL, 10) : 0; }
 
 static void pousse(conn_t *c) {
+    if (c->ntete) {                                          // plus de memoire tout a l'heure : l'en-tete attend son tour
+        if (tcp_write(c->pcb, c->tete, c->ntete, TCP_WRITE_FLAG_COPY | TCP_WRITE_FLAG_MORE) != ERR_OK) { tcp_output(c->pcb); return; }
+        c->ntete = 0;
+    }
     while (c->reste) {
         uint32_t k = MIN(c->reste, (uint32_t)MIN(tcp_sndbuf(c->pcb), 2 * TCP_MSS));
         if (k < MIN(c->reste, 512u) || tcp_write(c->pcb, c->d, k, c->fixe ? 0 : TCP_WRITE_FLAG_COPY) != ERR_OK) break;
@@ -117,13 +122,11 @@ static void pousse(conn_t *c) {
     if (!c->reste) { c->st = C_FINI; if (tampon_a == c) tampon_a = NULL; }
 }
 static void reply(conn_t *c, const char *st, const char *type, const char *extra, const char *d, size_t n, bool fixed) {
-    char h[320];
-    int l = snprintf(h, sizeof h, "HTTP/1.1 %s\r\nContent-Type: %s\r\nContent-Length: %u\r\nCache-Control: no-store\r\n%sConnection: close\r\n\r\n",
+    c->ntete = snprintf(c->tete, sizeof c->tete, "HTTP/1.1 %s\r\nContent-Type: %s\r\nContent-Length: %u\r\nCache-Control: no-store\r\n%sConnection: close\r\n\r\n",
                      st, type, (unsigned)n, extra);
-    if (tcp_write(c->pcb, h, l, TCP_WRITE_FLAG_COPY | TCP_WRITE_FLAG_MORE) != ERR_OK) { c->st = C_FINI; return; }
     c->d = d; c->reste = n; c->fixe = fixed; c->st = C_ENVOI;
     pousse(c);
-    if (c->reste && d == body) {                             // body resservira a une autre connexion : on garde la suite a part
+    if (c->reste && !fixed && d != (char *)tampon) {         // ce texte resservira a une autre connexion : on garde la suite a part
         if ((c->copie = malloc(c->reste))) { memcpy(c->copie, c->d, c->reste); c->d = c->copie; } else { c->reste = 0; c->st = C_FINI; }
     }
 }

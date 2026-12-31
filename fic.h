@@ -215,7 +215,7 @@ static int f_lire(ouvert_t *o, uint32_t pos, uint8_t *b, uint32_t n) {
 }
 static int f_ecrire(ouvert_t *o, uint32_t pos, const uint8_t *b, uint32_t n) {
     uint32_t t = o->entete ? TETE : 0;
-    if (pos > o->len) return E_PARAM + 0;                   // pas de trou dans un fichier
+    if (pos > o->len && (pos - o->len) / 1024 + 8 > f_libre_ko()) return E_PLEIN;       // le trou est rempli de zeros, comme sous MS-DOS
     if (lfs_file_seek(&fs, &o->f, pos + t, LFS_SEEK_SET) < 0) return E_DISQUE_ERR;
     int e = lfs_file_write(&fs, &o->f, b, n);
     if (e < 0) return f_err(e);

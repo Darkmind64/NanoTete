@@ -43,7 +43,9 @@
 | Page web, disquettes, prise en main, mises à jour | ✅ sur le vrai Pico |
 | Retour automatique après une mise à jour ratée | ✅ sur le vrai Pico, avec un firmware cassé exprès |
 | Relais : IA, actualités, PDF | ✅ sur Windows 10 |
-| Relais : agenda, choix de la ville, sortie papier | ⚠️ testé seulement en simulation ou vers un fichier |
+| Relais : choix de la ville, envoi à l'imprimante | ✅ sur Windows 10 |
+| Relais : agenda | ⚠️ testé seulement en simulation |
+| Arrêt du serveur ou redémarrage du Pico pendant qu'un poste travaille | ✅ sur du vrai matériel |
 | Gros volumes, disque plein, coupures de courant | ⚠️ testé en simulation |
 | MO5 | ❌ prévu, jamais essayé (la prise en main ne marche que sur TO7/70) |
 | Plusieurs postes en même temps | ❌ prévu, jamais essayé |

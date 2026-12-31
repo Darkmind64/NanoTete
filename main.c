@@ -13,6 +13,20 @@
 #include "nr.pio.h"
 #include "net.h"
 void out(const char *fmt, ...);
+#define RAPIDE __not_in_flash("ligne")
+#define RAPIDE_D __attribute__((section(".data.ligne")))
+// Copies depuis la RAM : celles de la bibliotheque sont en flash, et le coeur 0 peut en vider le cache au mauvais moment
+#define SANS_LIB __attribute__((noinline, optimize("no-tree-loop-distribute-patterns")))
+__not_in_flash("ligne") SANS_LIB static void *copie_ram(void *d, const void *s, size_t n) {
+    uint8_t *a = d; const uint8_t *b = s;
+    for (; n >= 4; n -= 4, a += 4, b += 4) __builtin_memcpy(a, b, 4);
+    while (n--) *a++ = *b++;
+    return d;
+}
+__not_in_flash("ligne") SANS_LIB static void *remplit_ram(void *d, int v, size_t n) { uint8_t *a = d; while (n--) *a++ = v; return d; }
+#define memcpy(d, s, n) copie_ram(d, s, n)
+__not_in_flash("ligne") static void attend_us(uint32_t n) { uint32_t t = time_us_32(); while (time_us_32() - t <= n) tight_loop_contents(); }
+#define memset(d, v, n) remplit_ram(d, v, n)
 #include "server.h"
 #ifndef SIM
 #include "pico/cyw43_arch.h"
@@ -60,7 +74,7 @@ static void q_copy(uint32_t pos, const void *src, uint32_t n) {
     memcpy(q + p, s, k);
     memcpy(q, s + k, n - k);
 }
-static void q_push(const ev_t *e, const uint8_t *data) {
+__not_in_flash("ligne") static void q_push(const ev_t *e, const uint8_t *data) {
     uint32_t w = q_w, need = sizeof *e + e->len;
     if (Q_SIZE - (w - q_r) < need) { q_lost = q_lost + 1; return; }
     q_copy(w, e, sizeof *e);
@@ -81,7 +95,7 @@ static void tx_wait_idle(void) {
     pio1->fdebug = 1u << (PIO_FDEBUG_TXSTALL_LSB + sm_tx);
     while (!(pio1->fdebug & (1u << (PIO_FDEBUG_TXSTALL_LSB + sm_tx)))) tight_loop_contents();
 }
-static void tx_bytes(const uint8_t *d, size_t n) {
+__not_in_flash("ligne") static void tx_bytes(const uint8_t *d, size_t n) {
     for (size_t i = 0; i < n; i++) pio_sm_put_blocking(pio1, sm_tx, d[i]);
     tx_wait_idle();
 }
@@ -91,14 +105,14 @@ static uint32_t rd, t_last;
 static uint8_t inv_ok;
 static uint32_t ring_wr(void) { return (dma_hw->ch[rx_dma].write_addr - (uintptr_t)ring) & (RING_SIZE - 1); }
 
-static void log_frame(uint8_t type, const uint8_t *d, uint32_t len, bool ok, bool inv) {
+__not_in_flash("ligne") static void log_frame(uint8_t type, const uint8_t *d, uint32_t len, bool ok, bool inv) {
     if (!verbeux || s_muet) return;
     ev_t e = { .t = time_us_32(), .a = len, .type = type, .ok = ok, .inv = inv, .len = MIN(len, 32u) };
     q_push(&e, d);
 }
 // Oublie ce que nous venons d'emettre (nous nous relisons sur le bus)
-static void rx_flush(void) {
-    busy_wait_us(3);
+__not_in_flash("ligne") static void rx_flush(void) {
+    attend_us(3);
     rd = ring_wr();
     hdlc_reset(&dec[0]); hdlc_reset(&dec[1]);
     t_last = time_us_32();
@@ -118,14 +132,14 @@ static bool __not_in_flash_func(rx_poll)(void) {
     }
     return false;
 }
-static void wait_silence(uint32_t us) {
+__not_in_flash("ligne") static void wait_silence(uint32_t us) {
     while (true) {
         uint32_t wr = ring_wr();
         if (wr != rd) { rd = wr; t_last = time_us_32(); }
         else if (time_us_32() - t_last >= us) return;
     }
 }
-static void tx_frame(const uint8_t *bits, size_t n, uint32_t gap) {
+__not_in_flash("ligne") static void tx_frame(const uint8_t *bits, size_t n, uint32_t gap) {
     wait_silence(gap);
     gpio_put(PIN_DE, 1);
     tx_bytes(bits, n);
@@ -134,28 +148,28 @@ static void tx_frame(const uint8_t *bits, size_t n, uint32_t gap) {
 }
 static size_t longlen, longraw;
 static uint8_t longhead[32];
-void hal_send3(uint8_t dst, uint8_t ctrl, uint32_t gap, int lead) {
+__not_in_flash("ligne") void hal_send3(uint8_t dst, uint8_t ctrl, uint32_t gap, int lead) {
     uint8_t f[3] = { dst, ctrl, 0 }, b[40];
     size_t n = hdlc_encode2(f, 3, b, sizeof b, lead, 4);
     tx_frame(b, n, gap);
     log_frame(EV_TX, f, 3, true, false);
 }
-void hal_prep(const uint8_t *d, size_t n, int lead) {
+__not_in_flash("ligne") void hal_prep(const uint8_t *d, size_t n, int lead) {
     longraw = n;
     memcpy(longhead, d, MIN(n, sizeof longhead));
     longlen = hdlc_encode2(d, n, txlong, sizeof txlong, lead, 4);
 }
-void hal_fire(uint32_t gap) {
+__not_in_flash("ligne") void hal_fire(uint32_t gap) {
     tx_frame(txlong, longlen, gap);
     log_frame(EV_TX, longhead, longraw, true, false);
 }
-void hal_echo_tx(uint32_t gap, uint32_t len) {
+__not_in_flash("ligne") void hal_echo_tx(uint32_t gap, uint32_t len) {
     static uint8_t fl[64];
     size_t n = MIN(len * (BITRATE / 1000) / 8000, sizeof fl);
     memset(fl, 0x7E, n);
     tx_frame(fl, n, gap);
 }
-bool hal_echo_rx(uint32_t timeout) {
+__not_in_flash("ligne") bool hal_echo_rx(uint32_t timeout) {
     uint32_t t0 = time_us_32(), nb = 0;
     while (nb < 5) {
         uint32_t wr = ring_wr();
@@ -167,7 +181,7 @@ bool hal_echo_rx(uint32_t timeout) {
     hdlc_reset(&dec[0]); hdlc_reset(&dec[1]);
     return true;
 }
-int hal_recv(uint8_t *b, size_t max, uint32_t timeout) {
+__not_in_flash("ligne") int hal_recv(uint8_t *b, size_t max, uint32_t timeout) {
     uint32_t t0 = time_us_32();
     while (time_us_32() - t0 < timeout) {
         if (!rx_poll()) continue;
@@ -179,7 +193,7 @@ int hal_recv(uint8_t *b, size_t max, uint32_t timeout) {
     }
     return -1;
 }
-void hal_wait(uint32_t us) { busy_wait_us(us); rx_flush(); }
+__not_in_flash("ligne") void hal_wait(uint32_t us) { attend_us(us); rx_flush(); }
 void hal_evt(uint8_t type, uint8_t poste, uint32_t a, uint32_t b, const char *txt) {
     ev_t e = { .t = time_us_64() / 1000, .a = a, .b = b, .type = EV_SRV, .ok = type, .inv = poste, .len = 64 };
     char s[64]; strncpy(s, txt, 63); s[63] = 0;     // un long message ne doit pas deborder chez le lecteur
@@ -274,7 +288,7 @@ static void __not_in_flash_func(core1_main)(void) {
             uint32_t len = dec[0].len;
             uint8_t d = dec[0].buf[0], c = dec[0].buf[1], p = dec[0].buf[2];
             log_frame(EV_FRAME, dec[0].buf, len, true, false);
-            if (tete_on && len == 5 && !d && (c & 0xF0) == 0xF0) s_appel(c, p, time_us_64() / 1000);
+            if (tete_on && len == 5 && !d && (c & 0xF0) == 0xF0) { s_appel(c, p, 0); if (p && p < 32) postes[p].vu_ms = time_us_64() / 1000; }
         }
         if (want_loop || want_bus) {                // essais : on se relit, sans rx_flush
             bool bus = want_bus;
@@ -283,9 +297,9 @@ static void __not_in_flash_func(core1_main)(void) {
             size_t n = hdlc_encode(f, bus ? 20 : 63, loopbuf, sizeof loopbuf);
             ev_t e = { .t = time_us_32(), .type = EV_LOOP, .ok = bus };
             q_push(&e, NULL);
-            if (bus) { gpio_put(PIN_DE, 1); busy_wait_us(5); }
+            if (bus) { gpio_put(PIN_DE, 1); attend_us(5); }
             tx_bytes(loopbuf, n);
-            busy_wait_us(3);
+            attend_us(3);
             gpio_put(PIN_DE, 0);
             want_loop = want_bus = false;
         }

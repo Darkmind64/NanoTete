@@ -23,6 +23,15 @@ static bool s_prend(lien_t *l, uint8_t p) {
     }
     return false;
 }
+// Libere un poste que nous avons derange. S'il preparait un appel, notre consigne a remplace la sienne ; la ROM du boitier a un
+// temoin pour cela ($5F59, nul : recommencer), mais elle le remet a 1 en fin de mise en attente et enverrait notre consigne au lieu
+// de la sienne. On lui confie donc un crochet de fin d'echange ($5FF1, actif si $5FF3 n'est pas nul) qui le remet a 0.
+static bool s_rend(lien_t *l) {
+    static const uint8_t c[] = { 0x8E, 0x5F, 0x73, 0xBF, 0x5F, 0xF1, 0x7C, 0x5F, 0xF3, 0x39,               // LDX #crochet ; STX $5FF1 ; INC $5FF3 ; RTS
+                                 0x7D, 0x5F, 0x59, 0x27, 0x06, 0x7F, 0x5F, 0x59, 0x7F, 0x5F, 0xF3, 0x39 };    // appele 2 fois, agit a la 2e
+    if (l->ord != 1) { s_consigne(l, 2, 0, 0, 0, c, sizeof c); hal_wait(300); }
+    return s_libere(l);
+}
 // Affiche un texte (code tache 3) : il voyage dans la consigne elle-meme
 static bool c_message(uint8_t p, const char *t) {
     lien_t l; size_t n = strlen(t); bool ok = true;
@@ -32,9 +41,10 @@ static bool c_message(uint8_t p, const char *t) {
         uint8_t b[48]; size_t k = F_MIN(n - o, 47);
         memcpy(b, t + o, k); b[k] = 4;
         ok = s_consigne(&l, 3, k, 0, a, b, k + 1);
+        hal_wait(5000 + 4000 * k);                  // le poste affiche avant de reecouter la ligne
         o += k;
     }
-    return s_libere(&l) && ok;
+    return s_rend(&l) && ok;
 }
 // Propose un programme au langage present dans le poste (diffusion, code $89 / 16)
 static bool c_programme(uint8_t p, uint8_t disque, const uint8_t *nom11) {
@@ -45,7 +55,7 @@ static bool c_programme(uint8_t p, uint8_t disque, const uint8_t *nom11) {
     s_cta = 16;
     bool ok = s_consigne(&l, 0x89, 0, 0, 0, b, 12);
     s_cta = 0;
-    return s_libere(&l) && ok;
+    return s_libere(&l) && ok;                      // la liberation declenche la tache $89 : ne rien envoyer entre les deux
 }
 static bool c_module(uint8_t p, uint8_t disque, const uint8_t *nom11) {
     lien_t l;
@@ -75,7 +85,7 @@ static int c_script(uint8_t p, const uint8_t *s, uint32_t ns, uint8_t *b, uint32
             i += 6;
         } else break;
     }
-    return s_libere(&l) && ok ? (int)o : -1;
+    return s_rend(&l) && ok ? (int)o : -1;
 }
 // Copie d'ecran : page 1 = forme, page 2 = couleur, 8000 octets chacune. Avec une page, l'adresse part de 0 sur toutes
 // les machines : le boitier ajoute lui-meme $4000 sur un TO7 (constate sur TO7/70).
@@ -93,8 +103,8 @@ static int t_ouvre(lien_t *l, uint8_t p) {          // 0, -1 poste muet, E_FONCT
     if (t_ok[p]) return 0;
     static const uint8_t sig[3] = { 0xD6, 0x72, 0x27 };                             // GETC : LDB <$72 ; BEQ
     uint8_t v[3];
-    if (!s_du_poste(l, 0, 0xF1AF, v, 3)) { s_libere(l); return -1; }
-    if (memcmp(v, sig, 3)) { s_libere(l); return E_FONCTION; }
+    if (!s_du_poste(l, 0, 0xF1AF, v, 3)) { s_rend(l); return -1; }
+    if (memcmp(v, sig, 3)) { s_rend(l); return E_FONCTION; }
     t_ok[p] = true;
     if (!postes[p].ord) postes[p].ord = 2;          // le Pico a redemarre sans que le poste se represente : c'est bien un TO7/70
     return 0;
@@ -111,15 +121,15 @@ static int t_stop(uint8_t p) {
     ok = ok && s_du_poste(&l, 0, 0x612E, v, 2);     // ligne d'arret (CONT) : temoin mis a $FFFE
     if (basic && ok) {
         const uint8_t rend[] = { 0xCC, v[0], v[1], 0xFD, 0x61, 0x2E, 0x39 };
-        t_x(&l, pose, sizeof pose); s_libere(&l);
+        t_x(&l, pose, sizeof pose); s_rend(&l);
         hal_wait(60000);
-        for (int k = 0; k < 5; k++) if (s_prend(&l, p)) { if (t_x(&l, ote, sizeof ote)) break; s_libere(&l); }
+        for (int k = 0; k < 5; k++) if (s_prend(&l, p)) { if (t_x(&l, ote, sizeof ote)) break; s_rend(&l); }
         ok = s_du_poste(&l, 0, 0x612E, v, 2);
-        if (ok && !(v[0] == 0xFF && v[1] == 0xFE)) return s_libere(&l) ? 0 : -1;
+        if (ok && !(v[0] == 0xFF && v[1] == 0xFE)) return s_rend(&l) ? 0 : -1;
         ok = ok && t_x(&l, rend, sizeof rend);
     }
     ok = ok && t_x(&l, c3, sizeof c3);              // le programme attend une saisie, ou ce n'est pas le BASIC
-    return s_libere(&l) && ok ? 0 : -1;
+    return s_rend(&l) && ok ? 0 : -1;
 }
 // Tape les touches (une par contact, le TO7 doit reprendre la main pour la lire) puis lit les lignes demandees.
 // Reponse : touches prises, ligne du curseur, 0, 0, masque (4 octets), puis 320 octets de forme et 320 de couleur par ligne
@@ -130,11 +140,11 @@ static int t_tele(uint8_t p, const uint8_t *k, uint32_t nk, uint32_t lignes, boo
         bool ok = s_du_poste(&l, 0, 0x6072, &v, 1);
         const uint8_t c[] = { 0x86, k[pris], 0xB7, 0x60, 0x72, 0x39 };
         if (ok && !v && t_x(&l, c, sizeof c)) pris++;
-        s_libere(&l);
+        s_rend(&l);
         hal_wait(14000);
     }
     if ((e = t_ouvre(&l, p))) return e;
-    if (!s_du_poste(&l, 0, 0x601B, &v, 1)) { s_libere(&l); return -1; }
+    if (!s_du_poste(&l, 0, 0x601B, &v, 1)) { s_rend(&l); return -1; }
     if (curseur && v < 25) lignes |= 1u << v;
     lignes &= 0x1FFFFFF;
     uint8_t *o = b + 8; bool ok = true;
@@ -146,7 +156,7 @@ static int t_tele(uint8_t p, const uint8_t *k, uint32_t nk, uint32_t lignes, boo
         for (int j = 0; j < n; j++) { memcpy(o, f + 320 * j, 320); memcpy(o + 320, c + 320 * j, 320); o += 640; }
         i += n;
     }
-    if (!s_libere(&l) || !ok) return -1;
+    if (!s_rend(&l) || !ok) return -1;
     b[0] = pris; b[1] = v; b[2] = b[3] = 0; b[4] = lignes >> 24; b[5] = lignes >> 16; b[6] = lignes >> 8; b[7] = lignes;
     *len = o - b;
     return 0;

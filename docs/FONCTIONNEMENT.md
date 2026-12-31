@@ -35,7 +35,9 @@ Une trame : `[destinataire] [contrôle] [expéditeur] [données…] [CRC]`
 | `E0 + n` | acquit |
 | `C0` | déconnexion |
 
-L'**écho** est la particularité du système : avant une trame longue, le destinataire répond par une salve d'horloge sans données, qui prouve qu'il est prêt. Ses délais sont serrés (de l'ordre de 100 µs), d'où le cœur entièrement consacré à la ligne.
+L'**écho** est la particularité du système : avant une trame longue, le destinataire répond par une salve d'horloge sans données, qui prouve qu'il est prêt. Ses délais sont serrés (de l'ordre de 100 µs), d'où le cœur entièrement consacré à la ligne. Après sa consigne, le TO7 n'attend notre `90` qu'environ 450 µs : tout le code de la ligne est donc en mémoire vive, jamais ralenti par une lecture de la flash.
+
+Quand le serveur s'adresse à un poste (écran, clavier), il termine par une petite consigne qui remet à zéro le témoin `$5F59` du boîtier TO7. Sans elle, si le poste préparait lui-même une demande, il enverrait la consigne du serveur à la place de la sienne.
 
 ### Un poste démarre
 1. Il appelle le serveur et envoie la **signature** du langage présent dans sa machine.

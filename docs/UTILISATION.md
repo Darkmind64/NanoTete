@@ -76,6 +76,8 @@ LOAD "ESSAI",R            charge et lance
 OPEN "O",1,"NOTES.DAT"    fichier de données
 LIST "SPOO:"              imprime le programme sur le serveur
 OPEN "O",1,"SPOO:"        imprime depuis un programme
+OPEN "O",1,"SPOO:(80,2)1" 80 colonnes, 2 exemplaires, imprimante 1 (papier, par le relais)
+OPEN "W",1,"FICHES.DAT"   fichier à accès direct, lecture et écriture ("R" : lecture seule)
 SYSTEM                    retour au menu du nanoréseau
 ```
 

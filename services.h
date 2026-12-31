@@ -118,7 +118,6 @@ static void s_service(lien_t *l, uint8_t ctr, uint8_t cta) {
             uint32_t pos = c[10] << 16 | c[11] << 8 | c[12], tot = nb, fait = 0;
             volatile poste_t *P = &postes[p];
             if (cta == 40) { ncr = 3; tot = pos >= o->len ? 0 : F_MIN(nb, o->len - pos); }
-            else if (pos > o->len) FINI(150);
             const char *nm = strrchr(o->ch, '/') + 1;
             for (int i = 0; i < 13; i++) { P->fichier[i] = nm[i]; if (!nm[i]) break; }
             P->total = tot; P->fait = 0; P->etat = P_CHARGE;

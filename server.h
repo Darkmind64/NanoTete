@@ -1,6 +1,10 @@
 // Tete de reseau : protocole d'apres le manuel technique du Nanoreseau et la these de P. Loosfelt.
 // Pas de materiel ici : les fonctions hal_* sont fournies par main.c ou par le test sur PC.
 #pragma once
+#ifndef RAPIDE                       // code execute depuis la RAM : le poste n'attend la reponse que 450 us environ
+#define RAPIDE
+#define RAPIDE_D
+#endif
 #include <stdint.h>
 #include <stdbool.h>
 #include <string.h>
@@ -30,12 +34,14 @@ static bool t_ok[32];                               // moniteur reconnu ; oublie
 
 typedef struct { uint8_t p, n, clen, ord, appl; bool force; uint8_t cons[64]; } lien_t;     // liaison en cours
 static uint8_t s_buf[1100], s_rx[1100];
-static const uint8_t S_GAP[5] = { 40, 70, 110, 25, 160 };
+RAPIDE_D static uint8_t S_GAP[5] = { 40, 70, 110, 25, 160 };
 
 #define S_BLOC 1024
 
-static bool s_ack(lien_t *l, uint8_t want, uint8_t mask) {
+static uint8_t s_neuf;                              // appel initial recu a la place de la reponse attendue
+RAPIDE static bool s_ack(lien_t *l, uint8_t want, uint8_t mask) {
     int n = hal_recv(s_rx, sizeof s_rx, 12000);
+    s_neuf = n == 3 && s_rx[2] == l->p && (s_rx[1] & 0xF0) == 0xF0 ? s_rx[1] : 0;
     return n == 3 && s_rx[2] == l->p && (s_rx[1] & mask) == want;
 }
 static void s_retry(lien_t *l, const char *quoi, int essai) {
@@ -45,7 +51,7 @@ static void s_retry(lien_t *l, const char *quoi, int essai) {
 }
 // Echange double : ordre, echo du poste, trame longue, acquit (E0 + numero du courrier suivant)
 // L'ordre porte la longueur / 4 pour une consigne (pilote CTNR3.SYS, 0273h), le numero de courrier sinon.
-static bool s_double(lien_t *l, uint8_t ordre, const uint8_t *d, size_t n, const char *quoi) {
+RAPIDE static bool s_double(lien_t *l, uint8_t ordre, const uint8_t *d, size_t n, const char *quoi) {
     uint8_t suiv = (l->n + 1) & 7;
     uint8_t c = ordre | (ordre == 0xD0 ? n / 4 : l->n);
     s_buf[0] = l->p; s_buf[1] = l->n; s_buf[2] = 0;
@@ -62,13 +68,13 @@ static bool s_double(lien_t *l, uint8_t ordre, const uint8_t *d, size_t n, const
     return false;
 }
 static uint8_t s_cta;                                   // code tache application de la prochaine consigne
-static bool s_consigne(lien_t *l, uint8_t ctr, uint16_t nb, uint8_t page, uint16_t adr, const uint8_t *dk, size_t ndk) {
+RAPIDE static bool s_consigne(lien_t *l, uint8_t ctr, uint16_t nb, uint8_t page, uint16_t adr, const uint8_t *dk, size_t ndk) {
     uint8_t c[64] = { ctr, s_cta, nb >> 8, nb, page, adr >> 8, adr, l->ord, l->appl };
     if (ndk > 48) return false;
     if (ndk) memcpy(c + 9, dk, ndk);
     return s_double(l, 0xD0, c, (9 + ndk + 3) & ~3u, "consigne");
 }
-static bool s_libere(lien_t *l) {
+RAPIDE static bool s_libere(lien_t *l) {
     for (int e = 0; e < 5; e++) {
         hal_send3(l->p, 0xC0, 160, e & 1 ? 20 : 10);
         if (s_ack(l, 0xE0, 0xF0)) return true;
@@ -225,13 +231,15 @@ static void s_demande(lien_t *l) {
     else s_service(l, ctr, cta);
 }
 // Appel initial recu : [0][F0 + longueur/4][poste]
-static void s_appel(uint8_t ctrl, uint8_t p, uint32_t ms) {
+RAPIDE static void s_appel(uint8_t ctrl, uint8_t p, uint32_t ms) {
     lien_t l = { .p = p, .clen = (ctrl & 15) * 4 };
     if (!p || p > 31 || l.clen < 12) return;
     volatile poste_t *P = &postes[p];
-    P->vu_ms = ms;
+    if (ms) P->vu_ms = ms;
+    int tours = 0;
     static uint8_t essai;
-    static const uint8_t W[3] = { 100, 130, 80 };
+encore:;
+    RAPIDE_D static uint8_t W[3] = { 100, 130, 80 };
     hal_echo_tx(W[essai % 3], 300);
     int n = hal_recv(s_rx, sizeof s_rx, 8000);
     if (n != l.clen + 3 || s_rx[1] || s_rx[2] != p) { essai++; P->etat = P_CONNEXION; return; }
@@ -240,10 +248,11 @@ static void s_appel(uint8_t ctrl, uint8_t p, uint32_t ms) {
     P->ord = l.ord; P->appels++; P->etat = P_ATTENTE;
     if (f_com[p][0] == 0xFF) { f_com[p][0] = l.ord; f_com[p][1] = l.appl; }
     bool ok = false;
-    for (int e = 0; e < 5 && !ok; e++) {
-        hal_send3(p, 0x90, S_GAP[e], 2);
+    for (int e = 0; e < 3 && !ok; e++) {
+        hal_send3(p, 0x90, 25, 2);
         ok = s_ack(&l, 0xA0, 0xF0);
         if (ok) l.n = s_rx[1] & 7;
+        else if (s_neuf && (s_neuf & 15) * 4 >= 12) { l.clen = (s_neuf & 15) * 4; s_neuf = 0; if (++tours < 20) goto encore; }     // il recommence deja
     }
     hal_evt(S_APPEL, p, ok, l.clen, "");
     if (!ok) { P->etat = P_ERREUR; return; }
