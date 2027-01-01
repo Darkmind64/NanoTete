@@ -3,6 +3,8 @@ NANORESEAU
 "INFOS","Météo, actualités, agenda"
 "MESSAGE","Messagerie avec le serveur"
 "SERPENT","Jeu du serpent, scores partagés"
+"NAVALE","Bataille navale à deux postes"
+"QUIZ","Quiz à plusieurs"
 "VOIR","Galerie d'images"
 "REPERT","Répertoire téléphonique"
 "HORLOGE","Horloge du réseau"

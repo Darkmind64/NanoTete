@@ -67,7 +67,7 @@ Choisis la disquette de chaque lecteur, dépose des fichiers à la souris :
 | une disquette `.360`, `.img`, `.ima` | recopiée dans une nouvelle disquette |
 | une sauvegarde `.zip` | restaurée |
 
-**Créer le menu** fabrique `MENU.DAT` et `DEPART.BAS` pour la disquette affichée. **Tout sauvegarder** télécharge un `.zip`.
+**Modifier** ouvre un programme BASIC dans l'éditeur, ou un fichier de texte sur place. **Créer le menu** fabrique `MENU.DAT` et `DEPART.BAS` pour la disquette affichée. **Tout sauvegarder** télécharge un `.zip`.
 
 ### Messages, Impressions
 Le tableau partagé par les postes, l'envoi d'un texte à l'écran d'un poste, et les listings reçus.
@@ -106,6 +106,8 @@ La disquette `RESEAU` contient :
 | `INFOS` | météo, actualités, agenda (relais) |
 | `MESSAGE` | messagerie entre postes et serveur |
 | `SERPENT` | un jeu, avec scores partagés |
+| `NAVALE` | bataille navale, contre un autre poste ou contre la machine |
+| `QUIZ` | dix questions, seul ou à plusieurs postes |
 | `VOIR` | affiche les images `.MAP` |
 | `REPERT` | un répertoire téléphonique partagé (fichier indexé) |
 | `HORLOGE` | une horloge à aiguilles, à l'heure du réseau |
@@ -123,6 +125,24 @@ OPEN "O",1,"SPOO:(80,2)1" 80 colonnes, 2 exemplaires, imprimante 1 (papier, par 
 OPEN "W",1,"FICHES.DAT"   fichier à accès direct, lecture et écriture ("R" : lecture seule)
 SYSTEM                    retour au menu du nanoréseau
 ```
+
+## Les jeux à plusieurs
+
+Lance le même programme sur chaque poste : les joueurs se trouvent tout seuls, TO7/70 et MO5 mélangés.
+
+![Bataille navale et quiz](images/jeux.png)
+
+**NAVALE** : place ta flotte avec les flèches, Espace pour tourner, Entrée pour poser, ou `A` pour un placement au hasard. Ensuite, chacun tire à son tour. Rouge : touché ; bleu clair : à l'eau.
+
+**QUIZ** : chacun donne son prénom, puis l'un des joueurs appuie sur Entrée quand tout le monde est dans la liste. Une bonne réponse vaut de 50 à 150 points selon la vitesse. Si un poste s'éteint, la partie continue sans lui après une quarantaine de secondes.
+
+Pour ajouter tes questions, clique sur **Modifier** à côté de `QUIZ.DAT`, dans la page **Disquettes**. Une ligne par question, la bonne réponse en premier, quatre réponses au plus de 34 caractères :
+
+```
+Quel fleuve traverse Paris ?;La Seine;La Loire;Le Rhône;La Garonne
+```
+
+Il en faut au moins dix pour une partie complète ; le jeu en tire dix au hasard et mélange les réponses.
 
 ## LOGO sur MO5
 

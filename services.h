@@ -213,7 +213,7 @@ static void s_service(lien_t *l, uint8_t ctr, uint8_t cta) {
             memcpy(f_com[p] + 2, c + 9, 30); f_com[p][0] = l->ord; f_com[p][1] = l->appl;
             char t[31]; int n = 30; for (int i = 0; i < 30; i++) t[i] = c[9 + i] >= 32 && c[9 + i] < 127 ? c[9 + i] : ' ';
             while (n && t[n - 1] == ' ') n--;
-            t[n] = 0; hal_evt(S_MESSAGE, p, 0, 0, t);
+            t[n] = 0; if (c[9] != 1) hal_evt(S_MESSAGE, p, 0, 0, t);     // commence par 1 : echange entre programmes (jeux), pas un message
             FINI(0);
         }
         case 64: case 65: case 66: case 67: case 68: case 69: case 70: {    // fichiers indexes

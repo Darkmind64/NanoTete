@@ -1,5 +1,11 @@
 # Versions
 
+## 2.17
+- **Bataille navale** (`NAVALE`) : deux postes l'un contre l'autre, ou un poste contre la machine.
+- **Quiz** (`QUIZ`) : seul ou à plusieurs postes, 80 questions fournies dans `QUIZ.DAT`, que tu peux compléter.
+- Page Disquettes : **Modifier** ouvre aussi les fichiers de texte.
+- Les échanges entre programmes par le tableau commun n'encombrent plus le journal quand leur premier octet vaut 1.
+
 ## 2.16
 - **Console du serveur conforme à l'original** : comparée écran par écran avec le logiciel 3.3 de 1985 sous émulateur DOS. Mêmes textes, mêmes places, mêmes touches : la barre d'espace passe au choix suivant, Tab abandonne la commande, une saisie refusée reste affichée à côté du champ, l'impression et l'état du spool se présentent comme à l'époque.
 - Le changement de disque montre le catalogue de la nouvelle disquette, et l'arrêt indique sur quels lecteurs des fichiers sont encore ouverts.

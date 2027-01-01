@@ -1,0 +1,80 @@
+Quel plan a équipé les écoles françaises en TO7/70 et en MO5 en 1985 ?;Informatique pour tous;Plan Calcul;Minitel pour tous;Plan Câble
+Quel processeur équipe le TO7/70 et le MO5 ?;Motorola 6809;Zilog Z80;Intel 8086;MOS 6502
+Combien y a-t-il de bits dans un octet ?;8;4;10;16
+Quel langage est connu pour sa tortue ?;Logo;Basic;Pascal;Cobol
+Combien vaut 2 puissance 10 ?;1024;1000;512;2048
+Que veut dire ROM ?;Read Only Memory;Random Open Memory;Real Online Module;Run On Machine
+Quel terminal les Français utilisaient-ils pour le 3615 ?;Le Minitel;Le Bi-Bop;Le MO5;Le Tatoo
+Qui a cofondé Apple avec Steve Jobs et Ronald Wayne ?;Steve Wozniak;Bill Gates;Paul Allen;Linus Torvalds
+Quel nombre décimal correspond à 1010 en binaire ?;10;8;12;20
+Quel nombre décimal correspond à FF en hexadécimal ?;255;256;127;99
+Quel est le nom du manchot, mascotte de Linux ?;Tux;Pingu;Gnu;Clippy
+Quel jeu de 1984 a été créé par Alexey Pajitnov ?;Tetris;Pac-Man;Pong;Space Invaders
+Quelle ville est la capitale de l'Australie ?;Canberra;Sydney;Melbourne;Perth
+Quelle ville est la capitale du Canada ?;Ottawa;Toronto;Montréal;Vancouver
+Quelle ville est la capitale de la Turquie ?;Ankara;Istanbul;Izmir;Bursa
+Quelle ville est la capitale du Brésil ?;Brasilia;Rio de Janeiro;Sao Paulo;Salvador
+Quel fleuve traverse Paris ?;La Seine;La Loire;Le Rhône;La Garonne
+Quel est le plus long fleuve de France ?;La Loire;La Seine;Le Rhône;La Garonne
+Quel est le plus haut sommet des Alpes ?;Le mont Blanc;Le Cervin;La Meije;Le mont Rose
+Quel est le plus grand océan ?;Le Pacifique;L'Atlantique;L'Indien;L'Arctique
+Sur quel continent se trouve l'Égypte ?;L'Afrique;L'Asie;L'Europe;L'Océanie
+Quel pays a la forme d'une botte ?;L'Italie;La Grèce;Le Portugal;La Croatie
+Quelle mer borde Marseille ?;La Méditerranée;La Manche;La mer du Nord;La mer Noire
+Quel détroit sépare l'Espagne du Maroc ?;Gibraltar;Le Bosphore;Ormuz;Béring
+Quelle est la planète la plus proche du Soleil ?;Mercure;Vénus;Mars;La Terre
+Quelle est la plus grande planète du système solaire ?;Jupiter;Saturne;Neptune;Uranus
+Quelle planète est surnommée la planète rouge ?;Mars;Vénus;Jupiter;Mercure
+Qui a marché le premier sur la Lune ?;Neil Armstrong;Buzz Aldrin;Youri Gagarine;Michael Collins
+En quelle année l'homme a-t-il marché sur la Lune ?;1969;1959;1972;1981
+Qui fut le premier homme dans l'espace ?;Youri Gagarine;Neil Armstrong;Alan Shepard;John Glenn
+Quel est le symbole chimique de l'or ?;Au;Or;Ag;Fe
+Quel est le symbole chimique du fer ?;Fe;F;Fr;Ir
+Quel gaz est le plus abondant dans l'air ?;L'azote;L'oxygène;Le gaz carbonique;L'argon
+À quelle température l'eau bout-elle au niveau de la mer ?;100 °C;90 °C;80 °C;120 °C
+Quelle unité mesure la résistance électrique ?;L'ohm;Le volt;L'ampère;Le watt
+Quelle unité mesure la tension électrique ?;Le volt;L'ampère;Le joule;L'ohm
+Quel composant stocke une charge électrique ?;Le condensateur;La résistance;Le fusible;La diode
+Quel composant ne laisse passer le courant que dans un sens ?;La diode;La bobine;Le condensateur;Le relais
+Combien font 7 fois 8 ?;56;54;48;64
+Combien un triangle a-t-il de côtés ?;3;4;5;6
+Combien de faces a un cube ?;6;4;8;12
+Combien de degrés mesure un angle droit ?;90;45;180;60
+Combien y a-t-il de minutes dans une journée ?;1440;1200;3600;2400
+Quel animal est le plus grand du monde ?;La baleine bleue;L'éléphant;La girafe;Le requin-baleine
+Combien de pattes a une araignée ?;8;6;10;4
+Combien de pattes a un insecte ?;6;8;4;10
+Quel animal terrestre court le plus vite ?;Le guépard;Le lion;L'antilope;Le cheval
+Comment s'appelle le petit de la jument ?;Le poulain;Le veau;L'ânon;Le faon
+Comment s'appelle la femelle du sanglier ?;La laie;La truie;La biche;La hase
+Que mange surtout le panda géant ?;Du bambou;Du poisson;Des fourmis;De l'eucalyptus
+En quelle année a eu lieu la prise de la Bastille ?;1789;1715;1804;1848
+Quel roi était surnommé le Roi-Soleil ?;Louis XIV;Louis XVI;François Ier;Henri IV
+Quel roi fut guillotiné en 1793 ?;Louis XVI;Louis XV;Charles X;Louis XIV
+En quelle année s'est terminée la Première Guerre mondiale ?;1918;1914;1920;1945
+En quelle année le mur de Berlin est-il tombé ?;1989;1961;1979;1991
+En quelle année Christophe Colomb a-t-il atteint l'Amérique ?;1492;1515;1453;1610
+Quel général a lancé l'appel du 18 juin 1940 ?;De Gaulle;Leclerc;Pétain;Foch
+Qui a construit la tour achevée à Paris en 1889 ?;L'entreprise de Gustave Eiffel;Le Corbusier;Haussmann;Vauban
+Qui a peint La Joconde ?;Léonard de Vinci;Michel-Ange;Raphaël;Picasso
+Qui a peint La Nuit étoilée ?;Vincent van Gogh;Claude Monet;Paul Cézanne;Renoir
+Qui a écrit Les Misérables ?;Victor Hugo;Émile Zola;Balzac;Molière
+Qui a écrit Vingt Mille Lieues sous les mers ?;Jules Verne;Alexandre Dumas;Stendhal;Flaubert
+Qui a écrit Le Petit Prince ?;Antoine de Saint-Exupéry;Marcel Pagnol;Jean Giono;Colette
+Qui a écrit L'Avare ?;Molière;Racine;Corneille;La Fontaine
+Combien de cordes a un violon ?;4;5;6;3
+Combien de cordes a une guitare classique ?;6;4;5;8
+Combien de touches a un piano moderne ?;88;76;61;96
+Combien y a-t-il de joueurs par équipe sur un terrain de football ?;11;10;15;7
+Combien y a-t-il de joueurs par équipe au rugby à XV ?;15;13;11;7
+Combien d'anneaux compte le drapeau olympique ?;5;4;6;7
+Combien de cases a un échiquier ?;64;100;81;49
+Quelle pièce du jeu d'échecs saute par-dessus les autres ?;Le cavalier;Le fou;La tour;La dame
+De quel animal vient le lait du roquefort ?;La brebis;La vache;La chèvre;La jument
+De quel fruit est tiré le cidre ?;La pomme;Le raisin;La cerise;La prune
+Avec quoi fait-on traditionnellement la choucroute ?;Du chou;De la laitue;Du poireau;De l'endive
+Combien y a-t-il de jours dans une année bissextile ?;366;365;364;367
+Quel est le premier mois du printemps dans l'hémisphère nord ?;Mars;Janvier;Mai;Juillet
+Quelles couleurs mélange-t-on en peinture pour obtenir du vert ?;Bleu et jaune;Rouge et bleu;Rouge et jaune;Noir et blanc
+Quel organe pompe le sang dans le corps ?;Le coeur;Le foie;Le poumon;Le rein
+Combien de dents a en général un adulte, dents de sagesse comprises ?;32;28;24;36

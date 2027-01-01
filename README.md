@@ -54,6 +54,7 @@
 | MO5 + BASIC réseau, NRDOS, prise en main | ✅ sur du vrai matériel |
 | MO5 : LOGO dans la cartouche de 64 Ko, avec ses fichiers et la prise en main | ✅ sur du vrai matériel |
 | MO5 : LSE dans la cartouche de 64 Ko | ✅ programmes et fichiers essayés sur du vrai matériel |
+| Bataille navale et quiz à plusieurs | ✅ TO7/70 contre MO5 ; quiz jamais essayé à plus de deux |
 | Page Classe, historique de la liaison | ✅ avec deux postes |
 | Sauvegarde automatique sur carte SD | ⚠️ testé seulement en simulation |
 | MO5 : `NODE:` ou `CLONE` vers un poste éteint | ❌ fige le MO5 au bout de 18 s (le TO7/70 rend l'erreur 53) |

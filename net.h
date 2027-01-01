@@ -2,7 +2,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <stddef.h>
-#define VERSION "2.16"
+#define VERSION "2.17"
 #define TAMPON 65536
 extern uint8_t tampon[TAMPON];       // echanges avec le coeur 1
 enum { J_LISTE, J_LIRE, J_ECRIRE, J_SUPPR, J_RENOMME, J_DISQUE, J_OTE_DISQUE, J_MONTE, J_IMP_LISTE, J_IMP_LIRE, J_IMP_SUPPR,
