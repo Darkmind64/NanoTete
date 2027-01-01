@@ -6,7 +6,7 @@
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
-#define REG_MAGIC 0x4E525031u
+#define REG_MAGIC 0x4E525032u
 #define REG_NOM 16
 typedef struct {
     uint32_t magic;
@@ -23,6 +23,7 @@ typedef struct {
     // general
     uint16_t tete, trames, presence, voyant, ntp, ete;
     int16_t fuseau;                 // quarts d'heure
+    uint16_t sauve, copies;         // sauvegarde tous les n jours, 0 : jamais ; nombre de jeux gardes
     uint16_t ext, i2c;              // extension : 0 aucune, 1 carte SD, 2 memoire I2C ; Ko par adresse I2C
     char nom[REG_NOM];
     uint32_t crc;
@@ -33,13 +34,13 @@ static const reg_desc_t REGS[] = {
     REG(horloge, 1, 0, 1), REG(debit, 500, 250, 500), REG(silence, 250, 20, 1000), REG(trame, 80, 10, 400), REG(echo, 100, 30, 400), REG(fanions, 10, 2, 16),
     REG(essais, 6, 1, 12), REG(pause, 4000, 500, 30000), REG(att_echo, 6000, 1000, 30000), REG(att_acquit, 12000, 3000, 30000), REG(bloc, 1024, 128, 1024),
     REG(tete, 1, 0, 1), REG(trames, 1, 0, 1), REG(presence, 1, 0, 1), REG(voyant, 1, 0, 1), REG(ntp, 1, 0, 1), REG(ete, 1, 0, 1),
-    REG(fuseau, 4, -48, 56), REG(ext, 0, 0, 2), REG(i2c, 64, 32, 64) };
+    REG(fuseau, 4, -48, 56), REG(sauve, 0, 0, 31), REG(copies, 5, 1, 30), REG(ext, 0, 0, 2), REG(i2c, 64, 32, 64) };
 #define NB_REGS (sizeof REGS / sizeof *REGS)
 #ifndef RAPIDE_D
 #define RAPIDE_D
 #endif
 RAPIDE_D static reglages_t R = { .horloge = 1, .debit = 500, .silence = 250, .trame = 80, .echo = 100, .fanions = 10, .essais = 6, .pause = 4000, .att_echo = 6000, .att_acquit = 12000, .bloc = 1024,
-                                 .tete = 1, .trames = 1, .presence = 1, .voyant = 1, .ntp = 1, .ete = 1, .fuseau = 4, .ext = 0, .i2c = 64, .nom = "nanotete" };
+                                 .tete = 1, .trames = 1, .presence = 1, .voyant = 1, .ntp = 1, .ete = 1, .fuseau = 4, .sauve = 0, .copies = 5, .ext = 0, .i2c = 64, .nom = "nanotete" };
 static void reg_defauts(reglages_t *r) {
     memset(r, 0, sizeof *r);
     for (unsigned i = 0; i < NB_REGS; i++) { int16_t v = REGS[i].def; memcpy((char *)r + REGS[i].ou, &v, 2); }

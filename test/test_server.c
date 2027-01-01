@@ -32,6 +32,7 @@ void hal_fire(uint32_t g){ (void)g; if(lost()||lead_tx<min_lead)return; assert(t
 void hal_echo_tx(uint32_t g,uint32_t l){ (void)g;(void)l; uint8_t r[70]={0,0,P}; memcpy(r+3,cur,clen); memcpy(reply,r,clen+3); rn=clen+3; }
 bool hal_echo_rx(uint32_t t){ (void)t; return echo_ok; }
 int hal_recv(uint8_t*b,size_t m,uint32_t t){ (void)t; if(rn<0)return -1; assert((size_t)rn<=m); memcpy(b,reply,rn); int n=rn; rn=-1; return n; }
+static uint8_t date_t[7]={1,1,27,12,30,0,0}; static bool date_ok=true; bool hal_date(uint8_t h[7]){memcpy(h,date_t,7);return date_ok;}
 void hal_ext_monte(void){} int hal_ext_formate(void){return 128;} uint32_t hal_ext_ko(void){return 0;}
 void hal_wait(uint32_t u){(void)u;}
 void hal_evt(uint8_t t,uint8_t p,uint32_t a,uint32_t b,const char*s){ (void)p;(void)b; if(t==S_LANCE) strcpy(lastfile,s); if(!lossy) printf("  evt %d a=%lu %s\n",t,(unsigned long)a,s); }

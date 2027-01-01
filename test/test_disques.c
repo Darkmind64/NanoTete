@@ -8,6 +8,7 @@
 void hal_send3(uint8_t a,uint8_t b,uint32_t c,int d){} void hal_prep(const uint8_t*a,size_t n,int l){} void hal_fire(uint32_t g){} void hal_echo_tx(uint32_t g,uint32_t l){}
 void hal_ext_monte(void){} int hal_ext_formate(void){return 128;} uint32_t hal_ext_ko(void){return 0;}
 bool hal_echo_rx(uint32_t t){return false;} int hal_recv(uint8_t*b,size_t m,uint32_t t){return -1;} void hal_wait(uint32_t u){} void hal_evt(uint8_t t,uint8_t p,uint32_t a,uint32_t b,const char*x){} void hal_heure(uint8_t h[7]){memset(h,1,7);}
+static uint8_t date_t[7]={1,1,27,12,30,0,0}; static bool date_ok=true; bool hal_date(uint8_t h[7]){memcpy(h,date_t,7);return date_ok;}
 #define VERIF(x) do{ if(!(x)){ printf("ECHEC ligne %d : %s\n",__LINE__,#x); exit(1);} }while(0)
 static uint8_t F[4<<20], G[4<<20], buf[65536]; static long coupe=-1; static jmp_buf jb; static int ancien;
 #define FS_OFF(b) ((b) < 496 ? 0x200000u + (b) * 4096 : 0x140000u + ((b) - 496) * 4096)

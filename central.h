@@ -282,6 +282,15 @@ static bool j_pareils(lfs_t *A, const char *a, lfs_t *B, const char *b) {
     lfs_file_close(A, &x); lfs_file_close(B, &y);
     return ok;
 }
+static int j_copie(lfs_t *S, const char *a, lfs_t *D, const char *b) {         // et relit
+    static uint8_t ta[512], tb[512], t[512]; struct lfs_file_config ca = { .buffer = ta }, cb = { .buffer = tb }; lfs_file_t x, y; int n = 0, e;
+    if ((e = lfs_file_opencfg(S, &x, a, LFS_O_RDONLY, &ca)) < 0) return e;
+    if ((e = lfs_file_opencfg(D, &y, b, LFS_O_WRONLY | LFS_O_CREAT | LFS_O_TRUNC, &cb)) < 0) { lfs_file_close(S, &x); return e; }
+    while ((n = lfs_file_read(S, &x, t, sizeof t)) > 0) if ((e = lfs_file_write(D, &y, t, n)) < 0) break; else e = 0;
+    lfs_file_close(S, &x); int f = lfs_file_close(D, &y);
+    if (e >= 0) e = n < 0 ? n : f;
+    return e < 0 ? e : j_pareils(S, a, D, b) ? 0 : LFS_ERR_IO;
+}
 static void j_vide(lfs_t *v, const char *d) {
     for (;;) {
         lfs_dir_t r; struct lfs_info i; char ch[40]; bool un = false;
@@ -303,13 +312,7 @@ static int j_deplace(travail_t *j) {
         snprintf(a, sizeof a, "%.16s/%.12s", j->a, i.name); snprintf(b, sizeof b, ".dep/%.12s", i.name);
         if (lfs_stat(D, b, &k) >= 0 && k.size == i.size) continue;
         if (fait) { reste++; continue; }
-        static uint8_t ta[512], tb[512], t[512]; struct lfs_file_config ca = { .buffer = ta }, cb = { .buffer = tb }; lfs_file_t x, y; int n = 0;
-        if ((e = lfs_file_opencfg(S, &x, a, LFS_O_RDONLY, &ca)) < 0) break;
-        if ((e = lfs_file_opencfg(D, &y, b, LFS_O_WRONLY | LFS_O_CREAT | LFS_O_TRUNC, &cb)) < 0) { lfs_file_close(S, &x); break; }
-        while ((n = lfs_file_read(S, &x, t, sizeof t)) > 0) if ((e = lfs_file_write(D, &y, t, n)) < 0) break; else e = 0;
-        lfs_file_close(S, &x); int f = lfs_file_close(D, &y);
-        if (e >= 0) e = n < 0 ? n : f;
-        if (e >= 0 && !j_pareils(S, a, D, b)) e = LFS_ERR_IO;
+        e = j_copie(S, a, D, b);
         fait = true;
     }
     lfs_dir_close(S, &r);
@@ -321,6 +324,7 @@ static int j_deplace(travail_t *j) {
     f_ext_lit();
     return 0;
 }
+#include "archives.h"
 static int j_faire(travail_t *j) {
     char ch[40], ch2[40]; int e; uint8_t n11[11]; struct lfs_info i;
     if (j->op == J_FORMATE) { if (!fs_ok) { f_formate(j->fs); f_init(j->fs); } return fs_ok ? 0 : E_DISQUE_ERR; }
@@ -353,6 +357,24 @@ static int j_faire(travail_t *j) {
         case J_EXT_MONTE: hal_ext_monte(); return f_ext == X_PRET ? 0 : f_ext == X_VIERGE ? E_DISQUE_ERR : E_DISQUE;
         case J_EXT_FORMATE: return hal_ext_formate();
         case J_DEPLACE: return j_deplace(j);
+        case J_HISTO: {
+            a_hist(true); j->len = 0;
+            lfs_file_t f;
+            if (f_open1(&f, ".hist", LFS_O_RDONLY) < 0) return 0;
+            int n = lfs_file_read(&fs, &f, j->buf, j->max); lfs_file_close(&fs, &f);
+            j->len = n < 0 ? 0 : n;
+            return f_err(n);
+        }
+        case J_SV_LISTE: j->len = sv_liste((char *)j->buf, j->max); return 0;
+        case J_SV_LANCE: return sv.etat == SV_EN_COURS ? 0 : sv_lance();
+        case J_SV_JETE: if (f_ext != X_PRET || !sv_est(j->a)) return E_PARAM; sv_efface(j->a); return 0;
+        case J_SV_REND: {                           // buf : dernier fichier rendu, rendu a jour ; vide a la fin
+            char f[17]; j->buf[j->len < 12 ? j->len : 12] = 0; strcpy(f, (char *)j->buf);
+            if (!j_disque_ok(j->b)) return E_SYNTAXE;
+            if ((e = sv_rend(j->a, j->b, f))) return e;
+            strcpy((char *)j->buf, f); j->len = strlen(f);
+            return 0;
+        }
         case J_OTE_DISQUE: {
             if (!j_disque_ok(j->a)) return E_SYNTAXE;
             for (int x = 0; x < NB_DISQUES; x++) if (!strcmp(f_mont[x], j->a)) return E_OUVERT;     // encore dans un lecteur

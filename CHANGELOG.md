@@ -1,5 +1,13 @@
 # Versions
 
+## 2.15
+- **LOGO sur MO5, complet** : `systeme.py` installe aussi `LOGORAM.MO5`, le complément réseau qui lui apporte ses fichiers (SAUVE, RAMENE, CATALOGUE, LECTEUR, SYSTEME). Essayé sur du vrai matériel, prise en main comprise. Une démonstration `DEPART.LOG` est fournie.
+- **LSE sur MO5** : il démarre depuis le menu, avec la cartouche de 64 Ko.
+- **Page Classe** : tous les écrans côte à côte ; lancer un programme, arrêter, passer au BASIC ou envoyer un message à tous les postes cochés.
+- **Historique de la liaison** : taux de répétitions heure par heure, gardé dans le Pico.
+- **Sauvegarde automatique** des disquettes sur l'extension, datée, avec restauration. ⚠️ Essayée en simulation seulement.
+- Les réglages de la page Paramètres repartent de leurs valeurs d'usine à la mise à jour.
+
 ## 2.14.1
 - Corrigé : la numérotation des listings d'impression interrogeait une mauvaise adresse mémoire.
 

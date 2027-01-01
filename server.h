@@ -189,7 +189,7 @@ static bool s_controle(uint8_t ord) {
         uint32_t n = r[1] << 8 | r[2];
         if (r[0] == 1) { appl = r[2]; octet = r[3]; p += 38; }
         else if (r[0] == 2 && p + 6 + n <= s_src.taille) { if (r[5] && (ord != 1 || (r[5] & 0xFC) != 0x80)) break; carte |= r[5]; total += n; p += 6 + n; }
-        else { if (r[0] == 3 && !r[5]) exec = r[3] << 8 | r[4]; break; }
+        else { if (r[0] == 3 && (!r[5] || ord == 1)) exec = r[3] << 8 | r[4]; break; }
     }
     s_mod.total = total; s_mod.exec = exec; s_mod.appl = appl; s_mod.octet = octet; s_mod.carte = carte;
     if (exec <= 0xFFFF && total) return true;

@@ -15,6 +15,8 @@ Réponses : `200` ; `403` en-tête absent, ou clé fausse pour `/ota` ; `409` re
 | `/impressions`, `/impression?f=&o=` | listings reçus, contenu précédé de 16 octets d'attributs |
 | `/tableau` | messagerie (JSON) |
 | `/reglages` | réglages : `nom: [valeur, défaut, minimum, maximum]` (JSON) |
+| `/historique` | lignes de 20 octets, petit-boutiste : jour × 24 + heure (4), poste, machine, délai (2), ordres (4), sans écho, sans acquit, bloc illisible, déconnexion (2 chacun) |
+| `/sauvegardes` | état et liste des sauvegardes (JSON) |
 | `/liaison` | compteurs de qualité par poste, état de l'analyseur : 0 vide, 1 armé, 2 prêt, 3 attend un raté (JSON) |
 | `/trames?n=` | trames depuis le n° `n`, petit-boutiste : suite (4), heure en µs (4), puis heure (4), longueur (2), drapeaux (1 émise, 2 contrôle juste, 4 inversée, 8 événement), octets gardés (1), 64 octets au plus |
 | `/brut?n=` | capture de l'analyseur, 32768 octets : 4 relevés par octet, bit 0 données, bit 1 horloge, 5 MHz |
@@ -30,6 +32,8 @@ Réponses : `200` ; `403` en-tête absent, ou clé fausse pour `/ota` ; `409` re
 | `/disque?d=&x=`, `/ote?d=` | crée (`x=1` : sur l'extension), jette une disquette |
 | `/reglages?nom=valeur&…` | change des réglages ; `essai=1` : jusqu'au redémarrage seulement ; `defaut=1` : part des valeurs d'usine |
 | `/deplace?d=&debut=1` | déplace une disquette entre le Pico et l'extension, un fichier par appel ; rend le nombre restant, à rappeler avec `debut=0` jusqu'à 0 |
+| `/sauve`, `/jette?d=` | lance une sauvegarde ; jette celle du nom donné |
+| `/rend?d=&f=` | restaure la disquette `f` depuis la sauvegarde `d`, un fichier par appel ; le corps porte le dernier fichier rendu, la réponse le suivant, vide à la fin |
 | `/ext_monte`, `/ext_formate` | cherche l'extension ; la prépare en **effaçant tout** |
 | `/monte?l=&d=` | met la disquette `d` dans le lecteur `l` (1 : A) ; `d` vide : l'enlève |
 | `/mode?t=1` | les fichiers créés seront temporaires |

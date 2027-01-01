@@ -86,6 +86,7 @@ static double t_ms(void){struct timespec t;clock_gettime(CLOCK_MONOTONIC,&t);ret
 static struct{uint32_t t,a,b;uint8_t y,p;char x[36];}sv[1000];static int nsv;
 static void argu(char*h,const char*n,char*o){*o=0;char*f=strstr(h," HTTP/"),*p=strchr(h,'?');int l=strlen(n),k=0;for(;p&&p<f;p=strchr(p+1,'&')){if(strncmp(p+1,n,l)||p[1+l]!='=')continue;for(p+=l+2;p<f&&*p!='&'&&k<39;p++){unsigned x;if(*p=='%'&&sscanf(p+1,"%2x",&x)==1){o[k++]=x;p+=2;}else o[k++]=*p;}o[k]=0;return;}}
 void hal_ext_monte(void){} int hal_ext_formate(void){return 128;} uint32_t hal_ext_ko(void){return 0;}
+bool hal_date(uint8_t h[7]){ hal_heure(h); return true; }
 static void rep_http(int c,const char*st,const char*ty,const char*x,const void*d,int n){char h[300];int l=sprintf(h,"HTTP/1.1 %s\r\nContent-Type: %s\r\nContent-Length: %d\r\n%sConnection: close\r\n\r\n",st,ty,n,x);write(c,h,l);while(n>0){int k=write(c,d,n);if(k<=0)break;d=(char*)d+k;n-=k;}}
 static void http(int c){ static char h[80000]; int n=0,k; char*e=0; while(!e&&(k=read(c,h+n,sizeof h-n-1))>0){n+=k;h[n]=0;e=strstr(h,"\r\n\r\n");} if(!e)return; e+=4; char*cl=strcasestr(h,"content-length:"); int L=cl?atoi(cl+15):0; while(h+n-e<L&&(k=read(c,h+n,sizeof h-n-1))>0){n+=k;}
   char m[60]={0}; sscanf(h,"%*s %50[^? ]",m); char d[40],f[40],nn[40],p[40]; argu(h,"d",d);argu(h,"f",f);argu(h,"n",nn);argu(h,"p",p); bool post=h[0]=='P'; static uint8_t b[150000]; travail_t j={0}; j.buf=b;j.max=65536;j.n=atoi(p);strcpy(j.a,d);strcpy(j.b,f);argu(h,"o",p); j.pos=atoi(p); j.fs=&LC;  int op=-1; const char*ty="application/octet-stream";

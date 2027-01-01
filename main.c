@@ -220,6 +220,7 @@ void hal_heure(uint8_t h[7]) { memset(h, 0, 7); }
 static volatile int64_t h_base;                 // heure UTC a l'instant 0 du Pico, 0 : inconnue
 void heure_regle(unsigned long utc) { h_base = (int64_t)utc - (int64_t)(time_us_64() / 1000000); }
 bool heure_connue(void) { return h_base != 0; }
+bool hal_date(uint8_t h[7]) { hal_heure(h); return h_base != 0; }
 static void h_date(uint32_t jours, int *a, int *m, int *j) {        // jours depuis 1970 -> date civile
     uint32_t z = jours + 719468, era = z / 146097, d = z - era * 146097, y = (d - d / 1460 + d / 36524 - d / 146096) / 365;
     uint32_t q = d - (365 * y + y / 4 - y / 100), mp = (5 * q + 2) / 153;
@@ -357,6 +358,9 @@ int travail(int op, int n, const char *a, const char *b, uint32_t *len) {
 int reglages_fin(bool g) { uint32_t z = 0; reg_garde = g; return travail(J_REGLE, 0, "", "", &z); }
 #endif
 
+#ifndef SIM
+static uint32_t t_calme;
+#endif
 static void __not_in_flash_func(core1_main)(void) {
 #ifndef SIM
     f_init(&FS_CFG);
@@ -377,6 +381,12 @@ static void __not_in_flash_func(core1_main)(void) {
         }
 #endif
         static uint32_t t_pres;
+#ifndef SIM
+        static uint32_t t_fond, t_ech;              // travaux de fond quand plus rien ne passe sur la ligne
+        uint32_t maint = time_us_64() / 1000;
+        if (rx_ok + rx_faux != t_ech) { t_ech = rx_ok + rx_faux; t_calme = maint; }
+        if (maint - t_fond > 50) { t_fond = maint; if (a_fond(maint, maint - t_calme)) { t_fond = time_us_64() / 1000; rx_flush(); } }
+#endif
         if (time_us_32() >> 18 != t_pres) {         // 4 fois par seconde, si une page est ouverte
             t_pres = time_us_32() >> 18;
             uint32_t ms = time_us_64() / 1000;

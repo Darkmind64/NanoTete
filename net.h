@@ -2,11 +2,11 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <stddef.h>
-#define VERSION "2.14.1"
+#define VERSION "2.15"
 #define TAMPON 65536
 extern uint8_t tampon[TAMPON];       // echanges avec le coeur 1
 enum { J_LISTE, J_LIRE, J_ECRIRE, J_SUPPR, J_RENOMME, J_DISQUE, J_OTE_DISQUE, J_MONTE, J_IMP_LISTE, J_IMP_LIRE, J_IMP_SUPPR,
-       J_MESSAGE, J_PROGRAMME, J_MODULE, J_ECRAN, J_TABLEAU, J_SCRIPT, J_TELE, J_STOP, J_MODE, J_PROTEGE, J_IMPRIME, J_FORMATE, J_CONFIRME, J_REGLE, J_EXT_FORMATE, J_EXT_MONTE, J_DEPLACE };
+       J_MESSAGE, J_PROGRAMME, J_MODULE, J_ECRAN, J_TABLEAU, J_SCRIPT, J_TELE, J_STOP, J_MODE, J_PROTEGE, J_IMPRIME, J_FORMATE, J_CONFIRME, J_REGLE, J_EXT_FORMATE, J_EXT_MONTE, J_DEPLACE, J_HISTO, J_SV_LISTE, J_SV_LANCE, J_SV_REND, J_SV_JETE };
 #define XIP_BRUT (XIP_BASE + 0x400000u)      // toute la flash, sans la traduction de l'emplacement courant
 void flash_efface(uint32_t off);             // un secteur, une page ; coeur 1, ou coeur 0 une fois le coeur 1 arrete
 void flash_page(uint32_t off, const uint8_t *p);

@@ -32,6 +32,11 @@ L'écran du PC d'autrefois. Clique dedans, puis tape l'initiale d'un menu ou uti
 
 L'écran du **TO7/70** ou du **MO5** et ton clavier à la place du sien. Compte environ 20 touches par seconde. « Arrêter le programme » équivaut à CNT-C. Le poste est un peu ralenti pendant ce temps ; choisis « Écran lent » pour un jeu.
 
+### Classe
+![Classe](images/web_classe.png)
+
+Tous les écrans côte à côte, rafraîchis à tour de rôle. Décoche les postes à laisser tranquilles, puis lance un programme, arrête-le, ou affiche un message. Un poste resté au menu reçoit d'abord le BASIC. Clique un écran pour prendre la main. Avec beaucoup de postes, coupe « Écrans en direct » : chaque lecture ralentit un peu le poste.
+
 ### Programmer
 ![Programmer](images/web_programmer.png)
 
@@ -59,7 +64,10 @@ Le tableau partagé par les postes, l'envoi d'un texte à l'écran d'un poste, e
 
 ![Trames](images/web_trames.png)
 
+![Historique (données d’exemple)](images/web_historique.png)
+
 - **Liaison** : pour chaque poste, la part d'ordres répétés, leurs causes, les délais de réponse et un historique. « Tester la liaison » lit dix fois l'écran du poste choisi.
+- **Historique** : le taux d'ordres répétés, heure par heure, avec une comparaison d'une semaine à l'autre. Le Pico note ces chiffres toutes les demi-heures et en garde plusieurs mois.
 - **Trames** : chaque échange en une ligne claire. Ouvre-le pour voir ses trames, puis clique une trame pour voir ses octets un par un.
 - **Analyseur logique** : 26 ms d'horloge et de données, à 5 millions de relevés par seconde, avec les trames décodées et des mesures. Il peut attendre le prochain raté et se figer dessus. L'export `.vcd` s'ouvre dans PulseView ou GTKWave.
 - **Légende** : le sens des sigles (MCAPI, MCOK…) et le déroulement d'un échange.
@@ -70,7 +78,7 @@ Le tableau partagé par les postes, l'envoi d'un texte à l'écran d'un poste, e
 
 - **Liaison** : front d'horloge, vitesse, délais, nombre d'essais… « Essayer sans garder » applique jusqu'au prochain redémarrage. « Chercher les limites d'un réglage » essaie plusieurs valeurs sur un poste et montre où les ratés commencent.
 - **Général** : nom sur le réseau, heure légale, démarrage, voyant.
-- **Stockage** : [carte SD ou mémoires I2C](MATERIEL.md#extension-de-stockage-facultative). Une fois l'extension prête, la page Disquettes permet d'y créer ou d'y déplacer des disquettes.
+- **Stockage** : [carte SD ou mémoires I2C](MATERIEL.md#extension-de-stockage-facultative). Une fois l'extension prête, la page Disquettes permet d'y créer ou d'y déplacer des disquettes, et le Pico peut y **sauvegarder** tout seul les siennes, chaque jour, semaine ou mois. Restaurer remet les fichiers de la date choisie ; ceux créés depuis restent en place.
 - **Affichage** : couleurs claires ou sombres, page d'ouverture. Ces choix restent dans le navigateur.
 - **Entretien** : export et import des réglages, réglages d'usine, redémarrage.
 
@@ -102,6 +110,20 @@ OPEN "O",1,"SPOO:(80,2)1" 80 colonnes, 2 exemplaires, imprimante 1 (papier, par 
 OPEN "W",1,"FICHES.DAT"   fichier à accès direct, lecture et écriture ("R" : lecture seule)
 SYSTEM                    retour au menu du nanoréseau
 ```
+
+## LOGO sur MO5
+
+Il faut la cartouche de 64 Ko et les fichiers `LOGO.MO5` et `LOGORAM.MO5` sur la disquette SYSTEME (`systeme.py nr33.zip` les installe). Choisis B dans le menu.
+
+```
+SAUVE "CARRE [CARRE]     enregistre la procédure CARRE dans CARRE.LOG
+RAMENE "CARRE            la relit
+CATALOGUE                liste les fichiers
+LECTEUR 1                passe au lecteur B: (0 : A:)
+SYSTEME                  retour au menu du nanoréseau
+```
+
+Au démarrage, LOGO lit `DEPART.LOG` sur A:, qui passe la main à celui de B:.
 
 ## Sauvegarder et restaurer
 

@@ -178,6 +178,12 @@ static void ordre(conn_t *c) {
     else if (EST("POST /mode")) resultat(c, travail(J_MODE, arg_n(c, "t") != 0, "", "", &z));
     else if (EST("POST /protege")) resultat(c, travail(J_PROTEGE, arg_n(c, "l") != 0, d, f, &z));
     else if (EST("POST /imprime")) { tampon[0] = MAX(1u, MIN(arg_n(c, "x"), 10u)); tampon[1] = arg_n(c, "i") & 3; resultat(c, travail(J_IMPRIME, arg_n(c, "m"), d, f, &z)); }
+    else if (EST("POST /sauve")) resultat(c, travail(J_SV_LANCE, 0, "", "", &z));
+    else if (EST("POST /jette")) resultat(c, travail(J_SV_JETE, 0, d, "", &z));
+    else if (EST("POST /rend")) {                           // d : jeu, f : disquette, corps : dernier fichier rendu
+        int e = travail(J_SV_REND, 0, d, f, &l);
+        if (e) resultat(c, e); else { tampon[l] = 0; text(c, "200 OK", (char *)tampon); }
+    }
     else if (EST("POST /ext_monte")) resultat(c, travail(J_EXT_MONTE, 0, "", "", &z));
     else if (EST("POST /ext_formate")) resultat(c, travail(J_EXT_FORMATE, 0, "", "", &z));
     else if (EST("POST /deplace")) {
@@ -203,7 +209,11 @@ static void request(conn_t *c) {
     else if (EST("GET /trames")) { uint32_t n = arg_n(c, "n"); size_t l = trames_read(&n, (uint8_t *)body, 8192); reply(c, "200 OK", "application/octet-stream", "", body, l, false); }
     else if (EST("GET /reglages")) reply(c, "200 OK", "application/json", "", body, reglages_json(body, sizeof body), false);
     else if (EST("GET /liaison")) reply(c, "200 OK", "application/json", "", body, liaison_json(body, sizeof body), false);
-    else if (EST("GET /tableau")) reply(c, "200 OK", "application/json", "", body, tableau_json(body, sizeof body), false);
+    else if (EST("GET /historique") || EST("GET /sauvegardes")) {
+        if (!prend_tampon(c)) return;
+        uint32_t l = 0; bool h = EST("GET /historique"); int e = travail(h ? J_HISTO : J_SV_LISTE, 0, "", "", &l);
+        if (e) resultat(c, e); else reply(c, "200 OK", h ? "application/octet-stream" : "application/json", "", (char *)tampon, l, false);
+    } else if (EST("GET /tableau")) reply(c, "200 OK", "application/json", "", body, tableau_json(body, sizeof body), false);
     else if (EST("GET /brut")) reply(c, "200 OK", "application/octet-stream", "", body, cap_read(arg_n(c, "n"), body, 8192), false);
     else if (EST("GET /etat")) {
         state_json(body, sizeof body);
