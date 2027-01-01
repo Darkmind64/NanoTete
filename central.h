@@ -7,12 +7,12 @@ static bool s_prend_n(lien_t *l, uint8_t p, int essais) {
     memset(l, 0, sizeof *l);
     l->p = p; l->ord = postes[p].ord;
     for (int e = 0; e < essais; e++) {
-        hal_prep(c, 15, 10);
-        hal_send3(p, 0xF3, 300, 10);                                // appel initial, 12 octets de consigne
-        if (!hal_echo_rx(8000)) { hal_wait(6000 + 731 * (e & 7)); continue; }
-        hal_fire(S_GAP[e % 5]);
+        hal_prep(c, 15, R.fanions);
+        hal_send3(p, 0xF3, 300, R.fanions);                                // appel initial, 12 octets de consigne
+        if (!hal_echo_rx(8000)) { qual[p].sans++; hal_wait(6000 + 731 * (e & 7)); continue; }
+        hal_fire(e % 5 ? S_GAP[e % 5] : R.trame);
         int n = hal_recv(s_rx, sizeof s_rx, 12000);                 // prise en charge
-        if (n != 3 || s_rx[2] != p || (s_rx[1] & 0xF0) != 0x90) { hal_wait(6000); continue; }
+        if (n != 3 || s_rx[2] != p || (s_rx[1] & 0xF0) != 0x90) { qual[p].sans++; hal_wait(6000); continue; }
         hal_send3(p, 0xA1, 100, 10);                                // accord
         n = hal_recv(s_rx, sizeof s_rx, 12000);                     // le poste nous libere et passe en attente
         if (n == 3 && s_rx[2] == p && (s_rx[1] & 0xF0) == 0xC0) hal_send3(p, 0xE0, 100, 10);
@@ -20,6 +20,7 @@ static bool s_prend_n(lien_t *l, uint8_t p, int essais) {
         if (postes[p].etat == P_ABSENT) postes[p].etat = P_ACTIF;
         l->n = 0;                                                   // CTNR3.SYS, 0428h : numerotation a partir de 0 dans ce sens
         s_cta = 0;
+        qual[p].prises++;
         return true;
     }
     return false;
@@ -96,7 +97,7 @@ static int c_script(uint8_t p, const uint8_t *s, uint32_t ns, uint8_t *b, uint32
         else if (s[i] == 'L' && i + 6 <= ns) {
             uint32_t a = s_mot(s + i + 2), n = s_mot(s + i + 4);
             if (o + n > max) break;
-            for (uint32_t f = 0; f < n && ok; ) { uint32_t k = F_MIN(n - f, 1000); ok = s_du_poste(&l, s[i + 1], a + f, b + o, k); f += k; o += k; }
+            for (uint32_t f = 0; f < n && ok; ) { uint32_t k = F_MIN(n - f, F_MIN(1000, R.bloc)); ok = s_du_poste(&l, s[i + 1], a + f, b + o, k); f += k; o += k; }
             i += 6;
         } else break;
     }
@@ -232,18 +233,20 @@ static int j_chemin(const char *d, const char *n, char *ch) {
 }
 static int j_liste(travail_t *j) {
     char *o = (char *)j->buf; uint32_t l = 0, m = j->max - 260; lfs_dir_t r, d; struct lfs_info i, k; bool v = false, w;
-    l += sprintf(o, "{\"libre\":%lu,\"total\":%lu,\"montage\":[", (unsigned long)f_libre_ko(), (unsigned long)(fs.block_count * (fs.cfg->block_size / 1024)));
+    l += sprintf(o, "{\"libre\":%lu,\"total\":%lu,\"montage\":[", (unsigned long)f_libre_ko(&fs), (unsigned long)(fs.block_count * (fs.cfg->block_size / 1024)));
     for (int x = 0; x < NB_DISQUES; x++) l += sprintf(o + l, "%s\"%s\"", x ? "," : "", f_mont[x]);
     l += sprintf(o + l, "],\"temp\":%d,\"ouverts\":[", f_temp[0]);
     for (int x = 0; x < NB_OUVERTS; x++) if (f_ouv[x].used) { l += sprintf(o + l, "%s[\"%s\",%d,%d]", v ? "," : "", f_ouv[x].ch, f_ouv[x].poste, f_ouv[x].ecr); v = true; }
     v = false;
-    l += sprintf(o + l, "],\"disques\":[");
-    if (lfs_dir_open(&fs, &r, "/") < 0) return E_DISQUE_ERR;
-    while (lfs_dir_read(&fs, &r, &i) > 0 && l < m) {
-        if (i.type != LFS_TYPE_DIR || i.name[0] == '.') continue;
-        l += sprintf(o + l, "%s{\"nom\":\"%.16s\",\"f\":[", v ? "," : "", i.name); v = true; w = false;
-        if (lfs_dir_open(&fs, &d, i.name) >= 0) {
-            while (lfs_dir_read(&fs, &d, &k) > 0 && l < m) {
+    l += sprintf(o + l, "],\"ext\":{\"type\":%d,\"etat\":%d,\"libre\":%lu,\"total\":%lu,\"masques\":%d},\"disques\":[", R.ext, f_ext, f_ext == X_PRET ? (unsigned long)f_libre_ko(&fs2) : 0,
+                 (unsigned long)(f_ext == X_PRET ? fs2.block_count * (fs2.cfg->block_size / 1024) : hal_ext_ko()), f_masques);
+    for (int x = 0; x < 1 + (f_ext == X_PRET); x++) { lfs_t *V = x ? &fs2 : &fs;
+    if (lfs_dir_open(V, &r, "/") < 0) return E_DISQUE_ERR;
+    while (lfs_dir_read(V, &r, &i) > 0 && l < m) {
+        if (i.type != LFS_TYPE_DIR || i.name[0] == '.' || strlen(i.name) > 16 || f_vol(i.name) != V) continue;
+        l += sprintf(o + l, "%s{\"nom\":\"%.16s\",\"ext\":%d,\"f\":[", v ? "," : "", i.name, x); v = true; w = false;
+        if (lfs_dir_open(V, &d, i.name) >= 0) {
+            while (lfs_dir_read(V, &d, &k) > 0 && l < m) {
                 if (k.type != LFS_TYPE_REG) continue;
                 char ch[40]; uint8_t h[TETE]; snprintf(ch, sizeof ch, "%.16s/%.12s", i.name, k.name);
                 bool nr = !f_lire_tete(ch, h, NULL) && f_est_nr(h);
@@ -252,22 +255,71 @@ static int j_liste(travail_t *j) {
                              nr && h[22] == 1 && !memcmp(h + 8, "        ", 8), nr && h[23] == 0xFF);
                 w = true;
             }
-            lfs_dir_close(&fs, &d);
+            lfs_dir_close(V, &d);
         }
         l += sprintf(o + l, "]}");
     }
-    lfs_dir_close(&fs, &r);
+    lfs_dir_close(V, &r); }
     j->len = l + sprintf(o + l, "]}");
     return 0;
 }
 static int j_lire(travail_t *j, const char *ch) {
     lfs_file_t f; int e = f_open1(&f, ch, LFS_O_RDONLY);
     if (e < 0) return f_err(e);
-    lfs_file_seek(&fs, &f, F_MIN(j->pos, lfs_file_size(&fs, &f)), LFS_SEEK_SET);        // gros fichiers : par morceaux
-    int n = lfs_file_read(&fs, &f, j->buf, j->max);
-    lfs_file_close(&fs, &f);
+    lfs_file_seek(V_DE(&f), &f, F_MIN(j->pos, lfs_file_size(V_DE(&f), &f)), LFS_SEEK_SET);        // gros fichiers : par morceaux
+    int n = lfs_file_read(V_DE(&f), &f, j->buf, j->max);
+    lfs_file_close(V_DE(&f), &f);
     j->len = n < 0 ? 0 : n;
     return f_err(n);
+}
+// Deplace une disquette entre le Pico et l'extension, un fichier par appel. La copie se fait dans ".dep", renommee une fois
+// complete et relue ; l'original n'est efface qu'ensuite. len : fichiers restants. n = 1 : premier appel.
+static bool j_pareils(lfs_t *A, const char *a, lfs_t *B, const char *b) {
+    static uint8_t ta[512], tb[512], u[256], w[256]; struct lfs_file_config ca = { .buffer = ta }, cb = { .buffer = tb }; lfs_file_t x, y; int n, m; bool ok = true;
+    if (lfs_file_opencfg(A, &x, a, LFS_O_RDONLY, &ca) < 0) return false;
+    if (lfs_file_opencfg(B, &y, b, LFS_O_RDONLY, &cb) < 0) { lfs_file_close(A, &x); return false; }
+    do { n = lfs_file_read(A, &x, u, 256); m = lfs_file_read(B, &y, w, 256); ok = n >= 0 && n == m && !memcmp(u, w, n); } while (ok && n);
+    lfs_file_close(A, &x); lfs_file_close(B, &y);
+    return ok;
+}
+static void j_vide(lfs_t *v, const char *d) {
+    for (;;) {
+        lfs_dir_t r; struct lfs_info i; char ch[40]; bool un = false;
+        if (lfs_dir_open(v, &r, d) < 0) return;
+        while (lfs_dir_read(v, &r, &i) > 0) if (i.type == LFS_TYPE_REG) { snprintf(ch, sizeof ch, "%.16s/%.12s", d, i.name); un = true; break; }
+        lfs_dir_close(v, &r);
+        if (!un || lfs_remove(v, ch) < 0) { lfs_remove(v, d); return; }
+    }
+}
+static int j_deplace(travail_t *j) {
+    lfs_dir_t r; struct lfs_info i, k; char a[40], b[40]; int reste = 0, e = 0; bool fait = false;
+    if (!j_disque_ok(j->a) || f_ext != X_PRET) return E_DISQUE;
+    lfs_t *S = f_vol(j->a), *D = S == &fs ? &fs2 : &fs;
+    for (int x = 0; x < NB_OUVERTS; x++) if (f_ouv[x].used && !strncmp(f_ouv[x].ch, j->a, strlen(j->a)) && f_ouv[x].ch[strlen(j->a)] == '/') return E_OUVERT;
+    if (j->n) { j_vide(S, ".del"); j_vide(D, ".del"); j_vide(D, ".dep"); if ((e = lfs_mkdir(D, ".dep")) < 0) return f_err(e); }
+    if ((e = lfs_dir_open(S, &r, j->a)) < 0) return f_err(e);
+    while (!e && lfs_dir_read(S, &r, &i) > 0) {
+        if (i.type != LFS_TYPE_REG) continue;
+        snprintf(a, sizeof a, "%.16s/%.12s", j->a, i.name); snprintf(b, sizeof b, ".dep/%.12s", i.name);
+        if (lfs_stat(D, b, &k) >= 0 && k.size == i.size) continue;
+        if (fait) { reste++; continue; }
+        static uint8_t ta[512], tb[512], t[512]; struct lfs_file_config ca = { .buffer = ta }, cb = { .buffer = tb }; lfs_file_t x, y; int n = 0;
+        if ((e = lfs_file_opencfg(S, &x, a, LFS_O_RDONLY, &ca)) < 0) break;
+        if ((e = lfs_file_opencfg(D, &y, b, LFS_O_WRONLY | LFS_O_CREAT | LFS_O_TRUNC, &cb)) < 0) { lfs_file_close(S, &x); break; }
+        while ((n = lfs_file_read(S, &x, t, sizeof t)) > 0) if ((e = lfs_file_write(D, &y, t, n)) < 0) break; else e = 0;
+        lfs_file_close(S, &x); int f = lfs_file_close(D, &y);
+        if (e >= 0) e = n < 0 ? n : f;
+        if (e >= 0 && !j_pareils(S, a, D, b)) e = LFS_ERR_IO;
+        fait = true;
+    }
+    lfs_dir_close(S, &r);
+    if (e < 0) { j_vide(D, ".dep"); return f_err(e); }
+    j->buf[0] = reste >> 8; j->buf[1] = reste; j->len = 2;
+    if (fait || reste) { if (!reste) j->buf[1] = 1; return 0; }       // encore un appel pour conclure
+    if ((e = lfs_rename(D, ".dep", j->a)) < 0 || (e = lfs_rename(S, j->a, ".del")) < 0) return f_err(e);     // deux copies entieres, puis une seule
+    j_vide(S, ".del");
+    f_ext_lit();
+    return 0;
 }
 static int j_faire(travail_t *j) {
     char ch[40], ch2[40]; int e; uint8_t n11[11]; struct lfs_info i;
@@ -278,33 +330,44 @@ static int j_faire(travail_t *j) {
         case J_LIRE: return (e = j_chemin(j->a, j->b, ch)) ? e : j_lire(j, ch);
         case J_ECRIRE: {                            // buf contient deja l'en-tete reseau
             if ((e = j_chemin(j->a, j->b, ch)) || (e = f_occupe(ch))) return e;
-            lfs_file_t f; bool neuf = lfs_stat(&fs, ch, &i) < 0;
+            lfs_file_t f; bool neuf = lfs_stat(f_vol(ch), ch, &i) < 0;
             if (j->pos && (neuf || i.size != j->pos)) return E_PARAM;
             if ((e = f_open1(&f, ch, LFS_O_WRONLY | (j->pos ? LFS_O_APPEND : LFS_O_CREAT | LFS_O_TRUNC))) < 0) return f_err(e);
-            e = lfs_file_write(&fs, &f, j->buf, j->len);
-            int e2 = lfs_file_close(&fs, &f);
-            if (e < 0 || e2 < 0) { if (neuf || j->pos) lfs_remove(&fs, ch); return f_err(e < 0 ? e : e2); }     // sinon l'ancien fichier est intact
+            e = lfs_file_write(V_DE(&f), &f, j->buf, j->len);
+            int e2 = lfs_file_close(V_DE(&f), &f);
+            if (e < 0 || e2 < 0) { if (neuf || j->pos) lfs_remove(f_vol(ch), ch); return f_err(e < 0 ? e : e2); }     // sinon l'ancien fichier est intact
             return 0;
         }
-        case J_SUPPR: return (e = j_chemin(j->a, j->b, ch)) || (e = f_occupe(ch)) ? e : f_err(lfs_remove(&fs, ch));
+        case J_SUPPR: return (e = j_chemin(j->a, j->b, ch)) || (e = f_occupe(ch)) ? e : f_err(lfs_remove(f_vol(ch), ch));
         case J_RENOMME:
             if ((e = j_chemin(j->a, j->b, ch)) || (e = j_chemin(j->a, (char *)j->buf, ch2)) || (e = f_occupe(ch))) return e;
-            return lfs_stat(&fs, ch2, &i) >= 0 ? E_EXISTE : f_err(lfs_rename(&fs, ch, ch2));
-        case J_DISQUE: return j_disque_ok(j->a) ? f_err(lfs_mkdir(&fs, j->a)) : E_SYNTAXE;
+            return lfs_stat(f_vol(ch2), ch2, &i) >= 0 ? E_EXISTE : f_err(lfs_rename(f_vol(ch), ch, ch2));
+        case J_DISQUE: {                            // n : 1 sur l'extension
+            if (!j_disque_ok(j->a)) return E_SYNTAXE;
+            lfs_t *V = j->n ? &fs2 : &fs;
+            if (j->n && f_ext != X_PRET) return E_DISQUE;
+            if (lfs_stat(f_vol(j->a), j->a, &i) >= 0) return E_EXISTE;
+            e = f_err(lfs_mkdir(V, j->a)); f_ext_lit();
+            return e;
+        }
+        case J_EXT_MONTE: hal_ext_monte(); return f_ext == X_PRET ? 0 : f_ext == X_VIERGE ? E_DISQUE_ERR : E_DISQUE;
+        case J_EXT_FORMATE: return hal_ext_formate();
+        case J_DEPLACE: return j_deplace(j);
         case J_OTE_DISQUE: {
             if (!j_disque_ok(j->a)) return E_SYNTAXE;
             for (int x = 0; x < NB_DISQUES; x++) if (!strcmp(f_mont[x], j->a)) return E_OUVERT;     // encore dans un lecteur
             for (;;) {
                 lfs_dir_t d; bool un = false;
-                if ((e = lfs_dir_open(&fs, &d, j->a)) < 0) return f_err(e);
-                while (lfs_dir_read(&fs, &d, &i) > 0) if (i.type == LFS_TYPE_REG) { snprintf(ch, sizeof ch, "%.16s/%.12s", j->a, i.name); un = true; break; }
-                lfs_dir_close(&fs, &d);
-                if (!un) return f_err(lfs_remove(&fs, j->a));
-                if ((e = lfs_remove(&fs, ch)) < 0) return f_err(e);
+                lfs_t *V = f_vol(j->a);
+                if ((e = lfs_dir_open(V, &d, j->a)) < 0) return f_err(e);
+                while (lfs_dir_read(V, &d, &i) > 0) if (i.type == LFS_TYPE_REG) { snprintf(ch, sizeof ch, "%.16s/%.12s", j->a, i.name); un = true; break; }
+                lfs_dir_close(V, &d);
+                if (!un) { e = f_err(lfs_remove(V, j->a)); f_ext_lit(); return e; }
+                if ((e = lfs_remove(f_vol(ch), ch)) < 0) return f_err(e);
             }
         }
         case J_MONTE: {
-            if (j->n >= NB_DISQUES || (*j->a && (!j_disque_ok(j->a) || lfs_stat(&fs, j->a, &i) < 0))) return E_DISQUE;
+            if (j->n >= NB_DISQUES || (*j->a && (!j_disque_ok(j->a) || lfs_stat(f_vol(j->a), j->a, &i) < 0))) return E_DISQUE;
             size_t l = strlen(f_mont[j->n]);
             for (int x = 0; x < NB_OUVERTS; x++) if (f_ouv[x].used && l && !strncmp(f_ouv[x].ch, f_mont[j->n], l) && f_ouv[x].ch[l] == '/') return E_OUVERT;
             memset(f_mont[j->n], 0, NOM_DISQUE); strcpy(f_mont[j->n], j->a);
@@ -318,7 +381,7 @@ static int j_faire(travail_t *j) {
                     if (i.type != LFS_TYPE_REG) continue;
                     snprintf(ch, sizeof ch, ".imp/%.12s", i.name);
                     if (f_open1(&f, ch, LFS_O_RDONLY) < 0) continue;
-                    lfs_file_read(&fs, &f, h, sizeof h); lfs_file_close(&fs, &f);
+                    lfs_file_read(V_DE(&f), &f, h, sizeof h); lfs_file_close(V_DE(&f), &f);
                     l += sprintf(o + l, "%s[\"%s\",%lu,%d,%d,\"%02d/%02d/%02d %02d:%02d\",%d,%d]", l > 1 ? "," : "", i.name, (unsigned long)i.size - IMP_TETE, h[3], h[0], h[4], h[5], h[6], h[7], h[8], h[1], h[10]);
                 }
                 lfs_dir_close(&fs, &d);
@@ -352,8 +415,8 @@ static int j_faire(travail_t *j) {
             if (!f_est_nr(h)) return E_SANS_ENTETE;
             h[23] = j->n ? 0xFF : 0;
             if ((e = f_open1(&f, ch, LFS_O_RDWR)) < 0) return f_err(e);
-            e = lfs_file_write(&fs, &f, h, TETE);
-            int e2 = lfs_file_close(&fs, &f);
+            e = lfs_file_write(V_DE(&f), &f, h, TETE);
+            int e2 = lfs_file_close(V_DE(&f), &f);
             return f_err(e < 0 ? e : e2);
         }
         case J_IMPRIME: {                           // n : mode, buf : exemplaires, imprimante

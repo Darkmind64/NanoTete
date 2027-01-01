@@ -1,6 +1,6 @@
 # Dépannage
 
-Commence par l'onglet **Postes** (qui parle ?) puis **Technique** (journal détaillé).
+Commence par l'onglet **Postes** (qui parle ?) puis **Technique** : la vue *Liaison* dit quel poste a des ratés et de quel genre, *Trames* montre les échanges en clair, *Analyseur logique* le signal lui-même (choisis « Au prochain raté » pour figer la capture dessus).
 
 ## Le Pico
 
@@ -20,7 +20,7 @@ Commence par l'onglet **Postes** (qui parle ?) puis **Technique** (journal déta
 3. **Le poste appelle mais rien ne suit** : l'émission du Pico ne passe pas. Mesure DE au repos (moins de 0,8 V), et vérifie que RE est bien à la masse.
 4. **Beaucoup de reprises** : bouchon absent ou mal placé, paires non torsadées, masse manquante.
 5. Le bouton **Tester les modules** (onglet Technique) envoie une trame et vérifie que le Pico se relit. À faire sans qu'un poste soit en train de charger.
-6. Pour l'horloge, le journal sait dire si elle est vue. En dernier recours, la commande `c` en USB inverse sa polarité.
+6. Pour l'horloge, le journal sait dire si elle est vue. En dernier recours, change **Front d'horloge** dans Paramètres, Liaison.
 
 `moniteur.ps1`, Pico en USB, montre les mêmes trames et les enregistre dans un fichier `capture_….txt`.
 

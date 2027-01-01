@@ -159,7 +159,7 @@ static void ordre(conn_t *c) {
     if (EST("POST /fichier")) { travail_pos = arg_n(c, "o"); resultat(c, travail(J_ECRIRE, 0, d, f, &l)); }
     else if (EST("POST /suppr")) resultat(c, travail(J_SUPPR, 0, d, f, &z));
     else if (EST("POST /renomme")) { strcpy((char *)tampon, n); resultat(c, travail(J_RENOMME, 0, d, f, &z)); }
-    else if (EST("POST /disque")) resultat(c, travail(J_DISQUE, 0, d, "", &z));
+    else if (EST("POST /disque")) resultat(c, travail(J_DISQUE, arg_n(c, "x") != 0, d, "", &z));
     else if (EST("POST /ote")) resultat(c, travail(J_OTE_DISQUE, 0, d, "", &z));
     else if (EST("POST /monte")) resultat(c, travail(J_MONTE, arg_n(c, "l") - 1, d, "", &z));
     else if (EST("POST /suppr_imp")) resultat(c, travail(J_IMP_SUPPR, 0, f, "", &z));
@@ -178,6 +178,12 @@ static void ordre(conn_t *c) {
     else if (EST("POST /mode")) resultat(c, travail(J_MODE, arg_n(c, "t") != 0, "", "", &z));
     else if (EST("POST /protege")) resultat(c, travail(J_PROTEGE, arg_n(c, "l") != 0, d, f, &z));
     else if (EST("POST /imprime")) { tampon[0] = MAX(1u, MIN(arg_n(c, "x"), 10u)); tampon[1] = arg_n(c, "i") & 3; resultat(c, travail(J_IMPRIME, arg_n(c, "m"), d, f, &z)); }
+    else if (EST("POST /ext_monte")) resultat(c, travail(J_EXT_MONTE, 0, "", "", &z));
+    else if (EST("POST /ext_formate")) resultat(c, travail(J_EXT_FORMATE, 0, "", "", &z));
+    else if (EST("POST /deplace")) {
+        int e = travail(J_DEPLACE, arg_n(c, "debut") != 0, d, "", &z);
+        if (e) resultat(c, e); else { char t[8]; snprintf(t, sizeof t, "%u", tampon[0] << 8 | tampon[1]); text(c, "200 OK", t); }
+    }
     else if (EST("POST /formate")) resultat(c, travail(J_FORMATE, 0, "", "", &z));
     else if (EST("POST /script") && poste) {
         int e = travail(J_SCRIPT, p, "", "", &l);
@@ -194,6 +200,9 @@ static void request(conn_t *c) {
         char x[40]; snprintf(x, sizeof x, "X-Suite: %lu\r\n", (unsigned long)n);
         reply(c, "200 OK", "text/plain; charset=utf-8", x, body, l, false);
     } else if (EST("GET /suivi")) reply(c, "200 OK", "application/json", "", body, suivi_json(arg_n(c, "n"), body, sizeof body), false);
+    else if (EST("GET /trames")) { uint32_t n = arg_n(c, "n"); size_t l = trames_read(&n, (uint8_t *)body, 8192); reply(c, "200 OK", "application/octet-stream", "", body, l, false); }
+    else if (EST("GET /reglages")) reply(c, "200 OK", "application/json", "", body, reglages_json(body, sizeof body), false);
+    else if (EST("GET /liaison")) reply(c, "200 OK", "application/json", "", body, liaison_json(body, sizeof body), false);
     else if (EST("GET /tableau")) reply(c, "200 OK", "application/json", "", body, tableau_json(body, sizeof body), false);
     else if (EST("GET /brut")) reply(c, "200 OK", "application/octet-stream", "", body, cap_read(arg_n(c, "n"), body, 8192), false);
     else if (EST("GET /etat")) {
@@ -210,7 +219,19 @@ static void request(conn_t *c) {
     } else if (!strncmp(c->hdr, "POST ", 5) && !(EST("POST /ota") ? authorized(c) : hfind(c, "X-NanoTete:") != NULL))
         text(c, "403 Refuse", "Cle (mise a jour) ou en-tete X-NanoTete absent\n");      // en-tete maison : un autre site web ne peut pas l'envoyer
     else if (EST("POST /cmd")) { arg(c, "c", d, sizeof d); do_cmd(d[0]); text(c, "200 OK", "ok\n"); }
-    else if (EST("POST /heure")) { uint32_t t = arg_n(c, "t"); if (t > 1700000000 && !heure_connue()) heure_regle(t); text(c, "200 OK", "ok\n"); }
+    else if (EST("POST /reglages")) {                       // ?nom=valeur&... ; defaut=1 : repartir des valeurs d'usine ; essai=1 : sans les garder
+        char *q = strchr(c->hdr, '?'), *fin = strstr(c->hdr, " HTTP/"), v[24]; bool ok = true;
+        if (!travail_libre()) { text(c, "503 Occupe", ""); return; }
+        reglages_debut(arg_n(c, "defaut"));
+        for (; ok && q && fin && q < fin; q = strchr(q + 1, '&')) {
+            char nom[16]; size_t k = 0; const char *z = q + 1;
+            while (z < fin && *z != '=' && *z != '&' && k < sizeof nom - 1) nom[k++] = *z++;
+            nom[k] = 0;
+            if (!strcmp(nom, "defaut") || !strcmp(nom, "essai")) continue;
+            arg(c, nom, v, sizeof v); ok = reglages_pose(nom, v);
+        }
+        resultat(c, ok ? reglages_fin(!arg_n(c, "essai")) : 162);
+    } else if (EST("POST /heure")) { uint32_t t = arg_n(c, "t"); if (t > 1700000000 && !heure_connue()) heure_regle(t); text(c, "200 OK", "ok\n"); }
     else if (EST("POST /ota")) {
         const char *l = hfind(c, "Content-Length:"), *k = hfind(c, "X-Crc32:");
         uint32_t n = l ? strtoul(l, NULL, 10) : 0;
@@ -325,7 +346,7 @@ void net_scan(void) {
 }
 void net_status(void) {
     if (!have_cfg) out("WiFi : non configure (wifi.ps1)\n");
-    else if (wifi_up) out("WiFi : connecte, http://%s/ ou http://nanotete.local/\n", ip4addr_ntoa(netif_ip4_addr(netif_default)));
+    else if (wifi_up) out("WiFi : connecte, http://%s/ ou http://%s.local/\n", ip4addr_ntoa(netif_ip4_addr(netif_default)), reg_hote());
     else out("WiFi : recherche de %s\n", cfg.ssid);
 }
 
@@ -336,7 +357,7 @@ void net_init(void) {
     have_cfg = cfg.magic == CFG_MAGIC && crc32((uint8_t *)&cfg, offsetof(cfg_t, crc)) == cfg.crc;
     if (cyw43_arch_init_with_country(CYW43_COUNTRY_FRANCE)) { out("!!! puce WiFi en erreur\n"); have_cfg = false; return; }
     cyw43_arch_enable_sta_mode();
-    netif_set_hostname(&cyw43_state.netif[CYW43_ITF_STA], "NanoTete");
+    netif_set_hostname(&cyw43_state.netif[CYW43_ITF_STA], reg_hote());
     cyw43_wifi_pm(&cyw43_state, CYW43_PERFORMANCE_PM);
     next_try = get_absolute_time();
 }
@@ -371,7 +392,7 @@ void net_poll(void) {
     int st = have_cfg ? cyw43_tcpip_link_status(&cyw43_state, CYW43_ITF_STA) : CYW43_LINK_DOWN;
     static bool led;
     led = st == CYW43_LINK_UP || !led;                  // fixe : connecte, clignotant : non
-    cyw43_arch_gpio_put(CYW43_WL_GPIO_LED_PIN, led);
+    cyw43_arch_gpio_put(CYW43_WL_GPIO_LED_PIN, led && (reg_voyant() || st != CYW43_LINK_UP));
     if (!have_cfg) return;
 
     if (st == CYW43_LINK_UP) {
@@ -381,9 +402,9 @@ void net_poll(void) {
             http_on = true;
             sntp_setoperatingmode(SNTP_OPMODE_POLL);
             sntp_setservername(0, "fr.pool.ntp.org");
-            sntp_init();
+            if (reg_ntp()) sntp_init();
             mdns_resp_init();
-            mdns_resp_add_netif(netif_default, "nanotete");
+            mdns_resp_add_netif(netif_default, reg_hote());
             struct tcp_pcb *l = tcp_new_ip_type(IPADDR_TYPE_ANY);
             if (l && tcp_bind(l, NULL, 80) == ERR_OK && (l = tcp_listen_with_backlog(l, 4))) tcp_accept(l, on_accept);
             else out("!!! serveur web non demarre\n");

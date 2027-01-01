@@ -4,12 +4,14 @@ La page <http://nanotete.local/> est ouverte à **tout ton réseau local**, sans
 
 ## La page web
 
+Le poste choisi dans la colonne de gauche vaut pour toutes les pages. Sur un téléphone, la navigation passe en bas de l'écran.
+
 ### Postes
 ![Postes](images/web_postes.png)
 
 Les machines branchées et tout ce qu'elles demandent, en direct. **Voir l'écran** prend une copie, **Suivre** la rafraîchit, **Menu** renvoie le poste au menu du nanoréseau.
 
-### Serveur
+### Console serveur
 ![Serveur](images/web_serveur.png)
 
 L'écran du PC d'autrefois. Clique dedans, puis tape l'initiale d'un menu ou utilise les flèches ; Entrée valide, Échap revient.
@@ -35,7 +37,7 @@ L'écran du **TO7/70** ou du **MO5** et ton clavier à la place du sien. Compte 
 
 Un éditeur pour les programmes BASIC, avec accents, renumérotation, et **Enregistrer et lancer** sur le poste de ton choix. Les programmes protégés par leur éditeur (`SAVE ,P`) se lancent mais ne s'ouvrent pas : la protection est respectée.
 
-### Disques
+### Disquettes
 ![Disques](images/web_disques.png)
 
 Choisis la disquette de chaque lecteur, dépose des fichiers à la souris :
@@ -49,8 +51,28 @@ Choisis la disquette de chaque lecteur, dépose des fichiers à la souris :
 
 **Créer le menu** fabrique `MENU.DAT` et `DEPART.BAS` pour la disquette affichée. **Tout sauvegarder** télécharge un `.zip`.
 
-### Messages, Imprimante, Technique
-Le tableau partagé par les postes, l'envoi d'un texte à l'écran d'un poste, les listings reçus, et le journal détaillé des trames.
+### Messages, Impressions
+Le tableau partagé par les postes, l'envoi d'un texte à l'écran d'un poste, et les listings reçus.
+
+### Technique
+![Analyseur logique](images/web_analyseur.png)
+
+![Trames](images/web_trames.png)
+
+- **Liaison** : pour chaque poste, la part d'ordres répétés, leurs causes, les délais de réponse et un historique. « Tester la liaison » lit dix fois l'écran du poste choisi.
+- **Trames** : chaque échange en une ligne claire. Ouvre-le pour voir ses trames, puis clique une trame pour voir ses octets un par un.
+- **Analyseur logique** : 26 ms d'horloge et de données, à 5 millions de relevés par seconde, avec les trames décodées et des mesures. Il peut attendre le prochain raté et se figer dessus. L'export `.vcd` s'ouvre dans PulseView ou GTKWave.
+- **Légende** : le sens des sigles (MCAPI, MCOK…) et le déroulement d'un échange.
+- **Journal brut** : le texte d'origine, aussi visible en USB avec `moniteur.ps1`.
+
+### Paramètres
+![Paramètres](images/web_parametres.png)
+
+- **Liaison** : front d'horloge, vitesse, délais, nombre d'essais… « Essayer sans garder » applique jusqu'au prochain redémarrage. « Chercher les limites d'un réglage » essaie plusieurs valeurs sur un poste et montre où les ratés commencent.
+- **Général** : nom sur le réseau, heure légale, démarrage, voyant.
+- **Stockage** : [carte SD ou mémoires I2C](MATERIEL.md#extension-de-stockage-facultative). Une fois l'extension prête, la page Disquettes permet d'y créer ou d'y déplacer des disquettes.
+- **Affichage** : couleurs claires ou sombres, page d'ouverture. Ces choix restent dans le navigateur.
+- **Entretien** : export et import des réglages, réglages d'usine, redémarrage.
 
 ## Sur le TO7/70
 

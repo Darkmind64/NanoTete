@@ -1,5 +1,15 @@
 # Versions
 
+## 2.14
+- **Liaison plus robuste** : le Pico lisait et posait les données au ras du front d'horloge ; il travaille maintenant au milieu du bit. Les délais ont été recentrés d'après des mesures sur TO7/70 et MO5.
+- **Page Paramètres** : réglages de la liaison, recherche automatique de leurs limites, réglages généraux (nom sur le réseau, heure légale, démarrage…), export et import. Ils sont gardés dans le Pico.
+- **Interface refaite** : navigation par colonne, ou en bas de l'écran sur un téléphone ; poste choisi une fois pour toutes les pages ; couleurs claires ou sombres ; recherche de fichiers ; raccourcis Ctrl+S et Ctrl+Entrée dans l'éditeur.
+- **Stockage en option** : carte SD ou mémoires I2C 24Cxx. ⚠️ Essayé en simulation seulement.
+
+## 2.13
+- Onglet Technique refait : qualité de la liaison poste par poste (répétitions et leurs causes, délais, historique), échanges expliqués en clair avec le détail de chaque octet, légende des sigles.
+- Analyseur logique dans la page : horloge et données à 5 MHz pendant 26 ms, trames décodées, mesures, déclenchement sur le prochain raté, export `.vcd`.
+
 ## 2.12
 - TO7/70 et MO5 essayés ensemble sur du vrai matériel, et une rubrique de dépannage pour le câblage à deux postes.
 - La page web ne demande plus de clé : toute personne du réseau local peut agir. Seule la mise à jour du firmware en demande encore une, lue par `maj.ps1`.

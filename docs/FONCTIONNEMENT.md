@@ -23,6 +23,21 @@ Deux paires différentielles RS-485 : les **données** et l'**horloge**, fournie
 - La réception est faite par un bloc PIO du Pico : un bit par front d'horloge, rangé par DMA dans un anneau de 32 Ko. Le logiciel cherche les trames dans cet anneau.
 - Le Pico se relit pendant qu'il émet, et oublie ce qu'il vient de dire.
 
+### Le bon front d'horloge
+
+Chaque bit est posé sur un front d'horloge et lu sur l'autre, au milieu du bit. Jusqu'à la 2.13, le Pico se trompait de front : la donnée changeait à moins de 0,2 µs de l'instant où elle était lue, des deux côtés. Cela fonctionnait presque toujours, mais sans marge. L'analyseur logique de la page l'a montré ; depuis la 2.14, il reste 1 µs avant et après.
+
+### Les délais mesurés
+
+Sur un TO7/70 et un MO5 reliés ensemble, mesurés avec « Chercher les limites d'un réglage » :
+
+| Réglage | Zone sans raté | Au-delà |
+|---|---|---|
+| Silence avant un ordre | au moins 200 µs | quelques répétitions de 100 à 160 µs, un ordre sur trois à 90 µs |
+| Délai entre l'écho et la trame | 10 à 170 µs | un ordre sur trois à 200 µs |
+| Vitesse d'émission du Pico | 250 à 500 kbit/s | |
+| Fanions d'ouverture | 2 à 16 | |
+
 Une trame : `[destinataire] [contrôle] [expéditeur] [données…] [CRC]`
 
 | Contrôle | Sens |
@@ -73,6 +88,7 @@ Un fichier garde son en-tête nanoréseau de 128 octets, comme sur les disquette
 | 2 Mo | 3,94 Mo | disquettes, blocs 0 à 495 |
 | `0x3F0000` | | WiFi et clé |
 | `0x3F1000` | `0x3F2FFF` | journal du gardien |
+| `0x3F3000` | | réglages |
 
 Les disquettes sont des dossiers d'un système de fichiers [littlefs](https://github.com/littlefs-project/littlefs), conçu pour survivre aux coupures de courant. L'ordre des blocs vient de l'histoire du projet : l'espace a été agrandi sans déplacer l'existant.
 

@@ -7,6 +7,8 @@
 #include "hardware/pio.h"
 #include "hardware/dma.h"
 #include "hardware/clocks.h"
+#include "hardware/spi.h"
+#include "hardware/i2c.h"
 #include "hdlc.h"
 #include "hardware/watchdog.h"
 #include <stdarg.h>
@@ -27,6 +29,12 @@ __not_in_flash("ligne") SANS_LIB static void *remplit_ram(void *d, int v, size_t
 #define memcpy(d, s, n) copie_ram(d, s, n)
 __not_in_flash("ligne") static void attend_us(uint32_t n) { uint32_t t = time_us_32(); while (time_us_32() - t <= n) tight_loop_contents(); }
 #define memset(d, v, n) remplit_ram(d, v, n)
+static void cap_arm(void);
+static volatile bool cap_auto;                     // analyseur : attend un rate
+#ifndef SIM
+#define CAPTURE_ARME() do { if (cap_auto) cap_arm(); } while (0)
+#define CAPTURE_FIGE() (cap_auto = false)
+#endif
 #include "server.h"
 #ifndef SIM
 #include "pico/cyw43_arch.h"
@@ -103,12 +111,13 @@ __not_in_flash("ligne") static void tx_bytes(const uint8_t *d, size_t n) {
 
 // ---- ligne, cote coeur 1 ----
 static uint32_t rd, t_last;
+static volatile uint32_t rx_ok, rx_faux, rx_inv;    // trames recues : valides, controle faux, donnees inversees
 static uint8_t inv_ok;
 static uint32_t ring_wr(void) { return (dma_hw->ch[rx_dma].write_addr - (uintptr_t)ring) & (RING_SIZE - 1); }
 
 __not_in_flash("ligne") static void log_frame(uint8_t type, const uint8_t *d, uint32_t len, bool ok, bool inv) {
     if (!verbeux || s_muet) return;
-    ev_t e = { .t = time_us_32(), .a = len, .type = type, .ok = ok, .inv = inv, .len = MIN(len, 32u) };
+    ev_t e = { .t = time_us_32(), .a = len, .type = type, .ok = ok, .inv = inv, .len = MIN(len, 64u) };
     q_push(&e, d);
 }
 // Oublie ce que nous venons d'emettre (nous nous relisons sur le bus)
@@ -127,9 +136,9 @@ static bool __not_in_flash_func(rx_poll)(void) {
         unsigned bit = ring[rd] & 1;
         rd = (rd + 1) & (RING_SIZE - 1);
         hdlc_evt_t r = hdlc_bit(&dec[0], bit), i = hdlc_bit(&dec[1], !bit);
-        if (i == HDLC_OK) { inv_ok = 1; log_frame(EV_FRAME, dec[1].buf, dec[1].len, true, true); }
-        if (r == HDLC_BAD && !inv_ok && dec[0].len > 4) log_frame(EV_FRAME, dec[0].buf, dec[0].len, false, false);
-        if (r == HDLC_OK) { inv_ok = 0; return true; }
+        if (i == HDLC_OK) { inv_ok = 1; rx_inv++; log_frame(EV_FRAME, dec[1].buf, dec[1].len, true, true); }
+        if (r == HDLC_BAD && !inv_ok && dec[0].len > 4) { rx_faux++; log_frame(EV_FRAME, dec[0].buf, dec[0].len, false, false); }
+        if (r == HDLC_OK) { inv_ok = 0; rx_ok++; return true; }
     }
     return false;
 }
@@ -148,9 +157,9 @@ __not_in_flash("ligne") static void tx_frame(const uint8_t *bits, size_t n, uint
     rx_flush();
 }
 static size_t longlen, longraw;
-static uint8_t longhead[32];
+static uint8_t longhead[64];
 __not_in_flash("ligne") void hal_send3(uint8_t dst, uint8_t ctrl, uint32_t gap, int lead) {
-    uint8_t f[3] = { dst, ctrl, 0 }, b[40];
+    uint8_t f[3] = { dst, ctrl, 0 }, b[64];
     size_t n = hdlc_encode2(f, 3, b, sizeof b, lead, 4);
     tx_frame(b, n, gap);
     log_frame(EV_TX, f, 3, true, false);
@@ -166,19 +175,21 @@ __not_in_flash("ligne") void hal_fire(uint32_t gap) {
 }
 __not_in_flash("ligne") void hal_echo_tx(uint32_t gap, uint32_t len) {
     static uint8_t fl[64];
-    size_t n = MIN(len * (BITRATE / 1000) / 8000, sizeof fl);
+    size_t n = MIN(len * R.debit / 8000, sizeof fl);
     memset(fl, 0x7E, n);
     tx_frame(fl, n, gap);
 }
 __not_in_flash("ligne") bool hal_echo_rx(uint32_t timeout) {
-    uint32_t t0 = time_us_32(), nb = 0;
+    uint32_t t0 = time_us_32(), nb = 0, rd0 = rd;
+    s_echo = 0;
     while (nb < 5) {
         uint32_t wr = ring_wr();
         nb += (wr - rd) & (RING_SIZE - 1);
-        if (wr != rd) { rd = wr; t_last = time_us_32(); }
-        if (time_us_32() - t0 > timeout) return false;
+        if (wr != rd) { if (!s_echo) { s_echo = 1; s_delai = MIN(time_us_32() - t0, 65535u); } rd = wr; t_last = time_us_32(); }
+        if (time_us_32() - t0 > timeout) { s_echo = 0; return false; }
     }
     wait_silence(8);
+    s_echo = (rd - rd0) & (RING_SIZE - 1);
     hdlc_reset(&dec[0]); hdlc_reset(&dec[1]);
     return true;
 }
@@ -224,7 +235,7 @@ void hal_heure(uint8_t h[7]) {
     bool ete = m > 3 && m < 10;
     if (m == 3) ete = dd > 24 && (dd != j || hr >= 1);
     if (m == 10) ete = !(dd > 24 && (dd != j || hr >= 1));
-    t += ete ? 7200 : 3600;                                         // France
+    t += R.fuseau * 900 + (ete && R.ete ? 3600 : 0);                // heure d'ete europeenne
     h_date(t / 86400, &a, &m, &j);
     h[0] = j; h[1] = m; h[2] = a % 100; h[3] = t % 86400 / 3600; h[4] = t % 3600 / 60; h[5] = t % 60; h[6] = us / 100000 % 10;
 }
@@ -247,6 +258,83 @@ static int bd_sync(const struct lfs_config *c) { (void)c; return 0; }
 static uint8_t bd_rb[512], bd_pb[512], bd_lb[128] __attribute__((aligned(4)));
 static const struct lfs_config FS_CFG = { .read = bd_read, .prog = bd_prog, .erase = bd_erase, .sync = bd_sync, .read_size = 1, .prog_size = 256,
     .block_size = 4096, .block_count = 0, .cache_size = 512, .lookahead_size = 128, .block_cycles = 500, .read_buffer = bd_rb, .prog_buffer = bd_pb, .lookahead_buffer = bd_lb };
+// ---- reglages ----
+#define REG_OFF 0x3F3000u
+static uint32_t reg_crc(const reglages_t *r) { uint32_t c = ~0u; const uint8_t *p = (const uint8_t *)r; for (size_t i = 0; i < offsetof(reglages_t, crc); i++) { c ^= p[i]; for (int k = 0; k < 8; k++) c = c >> 1 ^ (c & 1 ? 0xEDB88320u : 0); } return ~c; }
+static reglages_t reg_neuf; static bool reg_garde;
+static void reg_ligne(void) {                        // sans effet sur les broches tant que les automates ne sont pas lances
+    gpio_set_inover(PIN_RXC, R.horloge ? GPIO_OVERRIDE_INVERT : GPIO_OVERRIDE_NORMAL);
+    gpio_set_outover(PIN_TXC, R.horloge ? GPIO_OVERRIDE_INVERT : GPIO_OVERRIDE_NORMAL);
+    pio_sm_set_clkdiv(pio1, sm_tx, (float)clock_get_hz(clk_sys) / (R.debit * 4000.0f));
+}
+static void reg_charge(void) {
+    reglages_t r; memcpy(&r, (const uint8_t *)XIP_BRUT + REG_OFF, sizeof r);
+    if (reg_valide(&r) && r.crc == reg_crc(&r)) R = r;
+    tete_on = R.tete; verbeux = R.trames;
+}
+void hal_ext_monte(void);
+static int reg_applique(void) {                     // coeur 1, entre deux echanges
+    reg_neuf.magic = REG_MAGIC; reg_neuf.crc = reg_crc(&reg_neuf);
+    if (!reg_valide(&reg_neuf)) return E_PARAM;
+    if (reg_neuf.tete != R.tete) tete_on = reg_neuf.tete;
+    if (reg_neuf.trames != R.trames) verbeux = reg_neuf.trames;
+    bool ext = reg_neuf.ext != R.ext || reg_neuf.i2c != R.i2c;
+    R = reg_neuf;
+    reg_ligne();
+    if (ext) hal_ext_monte();
+    if (reg_garde) {
+        static uint8_t pg[256]; memset(pg, 0xFF, sizeof pg); memcpy(pg, &R, sizeof R);
+        flash_efface(REG_OFF); flash_page(REG_OFF, pg);
+        if (memcmp((const uint8_t *)XIP_BRUT + REG_OFF, &R, sizeof R)) return E_DISQUE_ERR;
+    }
+    return 0;
+}
+size_t reglages_json(char *b, size_t max) { return reg_json(&R, b, max); }
+void reglages_debut(bool d) { if (d) reg_defauts(&reg_neuf); else reg_neuf = R; }
+bool reglages_pose(const char *n, const char *v) { return reg_pose(&reg_neuf, n, v); }
+const char *reg_hote(void) { return R.nom; }
+bool reg_voyant(void) { return R.voyant; }
+bool reg_ntp(void) { return R.ntp; }
+// ---- extension : carte SD sur SPI0, memoires sur I2C0 ; voir docs/MATERIEL.md ----
+#define PIN_MISO 16
+#define PIN_CS   17
+#define PIN_SCK  18
+#define PIN_MOSI 19
+#define PIN_SDA  20
+#define PIN_SCL  21
+#include "extension.h"
+static uint8_t ext_spi(uint8_t v) { uint8_t r; spi_write_read_blocking(spi0, &v, &r, 1); return r; }
+static void ext_cs(bool a) { gpio_put(PIN_CS, !a); }
+static void ext_vitesse(bool r) { spi_set_baudrate(spi0, r ? 10000000 : 400000); }
+static uint32_t ext_ms(void) { return time_us_64() / 1000; }
+static bool ext_i2c_lit(uint8_t a, uint16_t o, uint8_t *b, size_t n) {
+    uint8_t h[2] = { o >> 8, o };
+    return i2c_write_timeout_us(i2c0, a, h, 2, true, 2000) == 2 && i2c_read_timeout_us(i2c0, a, b, n, false, 2000 + n * 100) == (int)n;
+}
+static bool ext_i2c_ecrit(uint8_t a, uint16_t o, const uint8_t *b, size_t n) {
+    uint8_t h[66] = { o >> 8, o }; memcpy(h + 2, b, n);
+    if (i2c_write_timeout_us(i2c0, a, h, n + 2, false, 2000 + n * 100) != (int)n + 2) return false;
+    for (uint32_t t = time_us_32(); time_us_32() - t < 20000; ) if (i2c_write_timeout_us(i2c0, a, h, 2, false, 1000) == 2) return true;     // la memoire se tait pendant qu'elle ecrit
+    return false;
+}
+static const struct lfs_config *ext_la(void) {       // prepare les broches et cherche le materiel
+    static int pose;
+    if (R.ext == 1 && pose != 1) {
+        spi_init(spi0, 400000);
+        gpio_set_function(PIN_MISO, GPIO_FUNC_SPI); gpio_set_function(PIN_SCK, GPIO_FUNC_SPI); gpio_set_function(PIN_MOSI, GPIO_FUNC_SPI); gpio_pull_up(PIN_MISO);
+        gpio_init(PIN_CS); gpio_put(PIN_CS, 1); gpio_set_dir(PIN_CS, GPIO_OUT);
+    }
+    if (R.ext == 2 && pose != 2) { i2c_init(i2c0, 400000); gpio_set_function(PIN_SDA, GPIO_FUNC_I2C); gpio_set_function(PIN_SCL, GPIO_FUNC_I2C); gpio_pull_up(PIN_SDA); gpio_pull_up(PIN_SCL); }
+    pose = R.ext; ext_blocs = 0;
+    return ext_detecte(R.ext, R.i2c) ? &ext_cfg : NULL;
+}
+void hal_ext_monte(void) {
+    for (int i = 0; i < NB_OUVERTS; i++) if (f_ouv[i].used && f_vol(f_ouv[i].ch) == &fs2) f_fermer(&f_ouv[i]);
+    if (f_ext == X_PRET) { lfs_unmount(&fs2); f_ext = X_ABSENT; }
+    f_ext_monte(ext_la());
+}
+int hal_ext_formate(void) { const struct lfs_config *c = ext_la(); return f_ext_formate(c, ext_blocs); }
+uint32_t hal_ext_ko(void) { return ext_blocs * (ext_cfg.block_size / 1024); }
 // ---- travaux du coeur 0 (page web) executes par le coeur 1 ----
 static travail_t *volatile w_trav;
 static volatile bool w_fini;
@@ -266,11 +354,13 @@ int travail(int op, int n, const char *a, const char *b, uint32_t *len) {
     *len = j.len;
     return j.res;
 }
+int reglages_fin(bool g) { uint32_t z = 0; reg_garde = g; return travail(J_REGLE, 0, "", "", &z); }
 #endif
 
 static void __not_in_flash_func(core1_main)(void) {
 #ifndef SIM
     f_init(&FS_CFG);
+    if (R.ext) hal_ext_monte();
 #endif
     rx_flush();
     while (true) {
@@ -280,7 +370,8 @@ static void __not_in_flash_func(core1_main)(void) {
         if (w_trav) {
             travail_t *j = w_trav;
             __dmb();
-            if (j->op == J_CONFIRME) { gardien_confirme(); j->res = 0; } else j->res = j_faire(j);
+            if (j->op == J_CONFIRME) { gardien_confirme(); j->res = 0; } else if (j->op == J_REGLE) j->res = reg_applique();
+            else j->res = j_faire(j);
             w_trav = NULL; __dmb(); w_fini = true;
             rx_flush();
         }
@@ -290,7 +381,7 @@ static void __not_in_flash_func(core1_main)(void) {
             t_pres = time_us_32() >> 18;
             uint32_t ms = time_us_64() / 1000;
             for (int i = 1; i < 32; i++) if (s_ailleurs[i]) s_ailleurs[i]--;
-            if (tete_on && page_vue && ms - page_vue < 8000 && s_presence(ms)) rx_flush();
+            if (tete_on && R.presence && page_vue && ms - page_vue < 8000 && s_presence(ms)) rx_flush();
         }
         if (rx_poll()) {
             uint32_t len = dec[0].len;
@@ -345,7 +436,7 @@ static void cap_arm(void) {
     cap_armed = true;
     pio_sm_set_enabled(pio0, sm_cap, true);
 }
-bool cap_ready(void) { return cap_armed && !dma_channel_is_busy(cap_dma); }
+bool cap_ready(void) { return cap_armed && !cap_auto && !dma_channel_is_busy(cap_dma); }
 size_t cap_read(uint32_t from, char *dst, size_t max) {
     if (!cap_ready() || from >= CAP_WORDS * 4) return 0;
     size_t n = MIN(max, CAP_WORDS * 4 - from);
@@ -401,7 +492,7 @@ static const char *ctrl_name(uint8_t c) {
 static uint8_t fb[256];
 static void show_frame(const ev_t *e) {
     bool tx = e->type == EV_TX;
-    uint32_t n = tx ? e->a : e->a - 2, v = MIN(n, e->len);
+    uint32_t n = tx ? e->a : e->a - 2, v = MIN(MIN(n, e->len), 32u);
     out("%10lu us  %s%s%s %4lu o", (unsigned long)e->t, tx ? "Pico >" : "     <", e->ok ? "" : " FCS FAUX",
         e->inv ? " DONNEES INVERSEES (permuter A/B)" : "", (unsigned long)n);
     if (n >= 3) out("  %u->%u %02X %s", fb[2], fb[0], fb[1], ctrl_name(fb[1]));
@@ -413,6 +504,35 @@ static void show_frame(const ev_t *e) {
     out("\n");
 }
 
+#ifndef SIM
+// ---- trames pour la page web : les 64 premiers octets de chacune, et les evenements du serveur a leur place ----
+typedef struct { uint32_t t; uint16_t n; uint8_t f, k, d[64]; } trame_t;    // f : 1 emise, 2 controle bon, 4 inversee, 8 evenement
+#define NB_TRAMES 384u
+static trame_t trames[NB_TRAMES];
+static uint32_t trames_n;
+static void trame_note(const ev_t *e) {
+    trame_t *r = &trames[trames_n++ % NB_TRAMES];
+    if (e->type == EV_SRV) {
+        uint8_t s[10] = { e->ok, e->inv, e->a >> 24, e->a >> 16, e->a >> 8, e->a, e->b >> 24, e->b >> 16, e->b >> 8, e->b };
+        r->t = e->t * 1000; r->f = 8; r->k = 10 + MIN(e->len, 54u); r->n = r->k;
+        memcpy(r->d, s, 10); memcpy(r->d + 10, fb, r->k - 10);
+        return;
+    }
+    bool tx = e->type == EV_TX;
+    r->t = e->t; r->n = tx ? e->a : e->a - 2; r->f = tx | e->ok << 1 | e->inv << 2; r->k = MIN(r->n, e->len);
+    memcpy(r->d, fb, r->k);
+}
+// En-tete : numero suivant, instant present (us), puis t(4) n(2) f k octets... ; petit-boutiste
+size_t trames_read(uint32_t *from, uint8_t *dst, size_t max) {
+    uint32_t i = *from, z; size_t l = 8;
+    if (i > trames_n) i = 0;
+    if (trames_n - i > NB_TRAMES) i = trames_n - NB_TRAMES;
+    for (; i < trames_n && l + 72 <= max; i++) { const trame_t *r = &trames[i % NB_TRAMES]; memcpy(dst + l, r, 8 + r->k); l += 8 + r->k; }
+    memcpy(dst, &i, 4); z = time_us_32(); memcpy(dst + 4, &z, 4);
+    *from = i;
+    return l;
+}
+#endif
 // ---- journal lisible pour la page web ----
 typedef struct { uint32_t t, a, b; uint8_t type, p; char txt[36]; } suivi_t;
 #define NB_SUIVI 160
@@ -426,14 +546,18 @@ static void show_srv(const ev_t *e) {
     suivi_n++;
     out("== poste %u : %s %s (%lu, %lu)\n", e->inv, e->ok < count_of(N) ? N[e->ok] : "?", (char *)fb, (unsigned long)e->a, (unsigned long)e->b);
 }
+#ifndef SIM
+static absolute_time_t t_redem;
+static void redemarre(void) { t_redem = make_timeout_time_ms(600); }        // le temps de repondre a la page
+#endif
 static bool clk_inv(void) { return io_bank0_hw->io[PIN_RXC].ctrl & IO_BANK0_GPIO0_CTRL_INOVER_BITS; }
 static void help(void) {
     out("\n=== NanoTete " VERSION " : tete de nanoreseau ===\n");
     out(" t : autotest (cavaliers GP4-GP2 et GP5-GP3, transceivers debranches)\n");
-    out(" c : inverser l'horloge   (actuel : %s)\n", clk_inv() ? "inversee" : "normale");
+    out(" i : lire et emettre sur l'autre front d'horloge, jusqu'au redemarrage (actuel : %s)\n", clk_inv() ? "inversee" : "normale");
     out(" e : tete de reseau, repond aux postes (actuel : %s)\n v : trames detaillees (actuel : %s)\n", tete_on ? "ACTIVE" : "coupee", verbeux ? "oui" : "non");
 #ifndef SIM
-    out(" a : armer l'analyseur logique (/brut)\n");
+    out(" a : armer l'analyseur logique (/brut)   r : l'armer pour le prochain rate\n z : remettre a zero les compteurs de liaison\n");
     out(" b : essai des modules, EMET une trame sur le bus\n d : etat des lignes\n");
     out(" s : reseaux WiFi visibles\n h : aide\n");
     net_status();
@@ -446,13 +570,21 @@ void do_cmd(int k) {
     if (k == 'b') want_bus = true;
     if (k == 'd') out("LIGNES : donnees=%d horloge=%d, fronts donnees=%lu horloge=%lu\n", gpio_get(PIN_RXD), gpio_get(PIN_RXC),
                       (unsigned long)edges[0], (unsigned long)edges[1]);
-    if (k == 'c') { gpio_set_inover(PIN_RXC, clk_inv() ? GPIO_OVERRIDE_NORMAL : GPIO_OVERRIDE_INVERT); help(); }
+#ifndef SIM
+    if (k == 'i') { R.horloge = !R.horloge; reg_ligne(); help(); }
+    if (k == 'R') { out("redemarrage\n"); redemarre(); }
+#endif
     if (k == 'e') { tete_on = !tete_on; help(); }
     if (k == '0' || k == '1') { tete_on = k == '1'; out("tete de reseau %s\n", tete_on ? "ACTIVE" : "coupee"); }
     if (k == 'v') { verbeux = !verbeux; help(); }
 #ifndef SIM
     if (k == 's') net_scan();
-    if (k == 'a') cap_arm();
+    if (k == 'a' || k == 'r') {
+        cap_auto = false; sleep_us(200);            // le coeur 1 peut etre en train de la rearmer
+        cap_arm();
+        if (k == 'r' && cap) cap_auto = true;
+    }
+    if (k == 'z') { for (int i = 0; i < 32; i++) memset((void *)&qual[i], 0, sizeof qual[i]); rx_ok = rx_faux = rx_inv = 0; }
 #endif
 }
 #ifndef SIM
@@ -482,6 +614,22 @@ size_t suivi_json(uint32_t n, char *b, size_t max) {
     }
     return l + snprintf(b + l, max - l, "],\"n\":%lu}", (unsigned long)n);
 }
+size_t liaison_json(char *b, size_t max) {                 // analyseur : 0 vide, 1 arme, 2 pret, 3 attend un rate
+    size_t l = snprintf(b, max, "{\"ms\":%lu,\"verbeux\":%s,\"analyseur\":%d,\"ok\":%lu,\"faux\":%lu,\"inv\":%lu,\"perdus\":%lu,\"postes\":[",
+                        (unsigned long)(time_us_64() / 1000), verbeux ? "true" : "false", cap_auto ? 3 : cap_ready() ? 2 : cap_armed,
+                        (unsigned long)rx_ok, (unsigned long)rx_faux, (unsigned long)rx_inv, (unsigned long)q_lost);
+    bool v = false;
+    for (int i = 1; i < 32 && l < max - 320; i++) {
+        qual_t q; memcpy(&q, (const void *)&qual[i], sizeof q);
+        if (!q.essais && !q.sans && !postes[i].appels) continue;
+        l += snprintf(b + l, max - l, "%s{\"n\":%d,\"ord\":%u,\"appels\":%lu,\"essais\":%lu,\"echo\":%lu,\"acquit\":%lu,\"lecture\":%lu,\"fin\":%lu,\"prises\":%lu,\"sans\":%lu,"
+                      "\"emis\":%lu,\"recus\":%lu,\"delai\":[%u,%lu,%u],\"lecho\":[%u,%u]}", v ? "," : "", i, postes[i].ord, (unsigned long)postes[i].appels,
+                      (unsigned long)q.essais, (unsigned long)q.echo, (unsigned long)q.acquit, (unsigned long)q.lecture, (unsigned long)q.fin, (unsigned long)q.prises, (unsigned long)q.sans,
+                      (unsigned long)q.emis, (unsigned long)q.recus, q.d_min, (unsigned long)(q.d_nb ? q.d_som / q.d_nb : 0), q.d_max, q.e_min, q.e_max);
+        v = true;
+    }
+    return l + snprintf(b + l, max - l, "]}");
+}
 size_t tableau_json(char *b, size_t max) {                  // messagerie : une ligne par poste
     size_t l = snprintf(b, max, "[");
     for (int i = 0; i < 32; i++) {
@@ -503,9 +651,9 @@ void state_json(char *b, size_t n) {
     int32_t rssi = 0;
     cyw43_wifi_get_rssi(&cyw43_state, &rssi);
     uint8_t h[7]; hal_heure(h);
-    snprintf(b, n, "{\"version\":\"" VERSION "\",\"duree_s\":%lu,\"rssi\":%ld,\"tete\":%s,\"horloge_inversee\":%s,\"evenements_perdus\":%lu,\"journal\":%lu,\"capture\":%s,\"disques\":%s,\"heure\":\"%02u/%02u/%02u %02u:%02u:%02u\",\"heure_sure\":%s,\"essai\":%s,\"echecs\":%d,\"emplacement\":\"%c\",\"integre\":%s}",
+    snprintf(b, n, "{\"version\":\"" VERSION "\",\"duree_s\":%lu,\"rssi\":%ld,\"tete\":%s,\"horloge_inversee\":%s,\"evenements_perdus\":%lu,\"journal\":%lu,\"capture\":%s,\"disques\":%s,\"heure\":\"%02u/%02u/%02u %02u:%02u:%02u\",\"heure_sure\":%s,\"essai\":%s,\"echecs\":%d,\"emplacement\":\"%c\",\"integre\":%s,\"nom\":\"%s\"}",
              (unsigned long)(time_us_64() / 1000000), (long)rssi, tete_on ? "true" : "false", clk_inv() ? "true" : "false",
-             (unsigned long)q_lost, (unsigned long)log_w, cap_ready() ? "true" : "false", fs_ok ? "true" : "false", h[0], h[1], h[2], h[3], h[4], h[5], h_base ? "true" : "false", gardien_essai() ? "true" : "false", gardien_echecs(), 'A' + gardien_case(), NB_FICHIERS ? "true" : "false");
+             (unsigned long)q_lost, (unsigned long)log_w, cap_ready() ? "true" : "false", fs_ok ? "true" : "false", h[0], h[1], h[2], h[3], h[4], h[5], h_base ? "true" : "false", gardien_essai() ? "true" : "false", gardien_echecs(), 'A' + gardien_case(), NB_FICHIERS ? "true" : "false", R.nom);
 }
 #endif
 
@@ -543,8 +691,13 @@ static void ui_poll(void) {
 
     switch (e.type) {
         case EV_TX:
+#ifndef SIM
+        case EV_FRAME:   trame_note(&e); show_frame(&e); break;
+        case EV_SRV:     trame_note(&e); show_srv(&e); break;
+#else
         case EV_FRAME:   show_frame(&e); break;
         case EV_SRV:     show_srv(&e); break;
+#endif
         case EV_LOOP:    out("%10lu us  >>> %s doit suivre\n", (unsigned long)e.t,
                              e.ok ? "essai du bus : une trame de 20 octets" : "autotest : une trame de 63 octets"); break;
         case EV_OVERRUN: out("!!! debordement\n"); break;
@@ -592,6 +745,10 @@ int main(void) {
     sm_config_set_clkdiv(&c, (float)clock_get_hz(clk_sys) / (BITRATE * 4));
     pio_sm_set_consecutive_pindirs(pio1, sm_tx, PIN_TXD, 2, true);
     pio_sm_init(pio1, sm_tx, off, &c);
+#ifndef SIM
+    reg_charge();
+    reg_ligne();
+#endif
     pio_sm_set_enabled(pio1, sm_tx, true);
     pio_sm_set_enabled(pio0, sm_rx, true);
 
@@ -609,6 +766,9 @@ int main(void) {
 #else
     net_init();
     watchdog_enable(8000, true);
-    while (true) { watchdog_update(); net_poll(); ui_poll(); }
+    while (true) {
+        watchdog_update(); net_poll(); ui_poll();
+        if (!is_nil_time(t_redem) && time_reached(t_redem)) { safe_stop(); watchdog_reboot(0, 0, 10); while (true) tight_loop_contents(); }
+    }
 #endif
 }

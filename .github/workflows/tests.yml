@@ -13,6 +13,8 @@ jobs:
         run: gcc $O -o ts test/test_server.c lfs/lfs.c lfs/lfs_util.c -lm && ./ts
       - name: Disquettes
         run: gcc $O -DLFS_NO_ASSERT -o td test/test_disques.c lfs/lfs.c lfs/lfs_util.c && ASAN_OPTIONS=detect_leaks=0 ./td disques
+      - name: Carte SD, mémoire I2C et réglages
+        run: gcc $O -DLFS_NO_ASSERT -o tx test/test_extension.c lfs/lfs.c lfs/lfs_util.c && ASAN_OPTIONS=detect_leaks=0 ./tx
       - name: Gardien
         run: gcc $O -o tg test/test_gardien.c && ./tg
       - name: Relais

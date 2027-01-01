@@ -6,6 +6,7 @@
 #include <dirent.h>
 #include "../server.h"
 void hal_send3(uint8_t a,uint8_t b,uint32_t c,int d){} void hal_prep(const uint8_t*a,size_t n,int l){} void hal_fire(uint32_t g){} void hal_echo_tx(uint32_t g,uint32_t l){}
+void hal_ext_monte(void){} int hal_ext_formate(void){return 128;} uint32_t hal_ext_ko(void){return 0;}
 bool hal_echo_rx(uint32_t t){return false;} int hal_recv(uint8_t*b,size_t m,uint32_t t){return -1;} void hal_wait(uint32_t u){} void hal_evt(uint8_t t,uint8_t p,uint32_t a,uint32_t b,const char*x){} void hal_heure(uint8_t h[7]){memset(h,1,7);}
 #define VERIF(x) do{ if(!(x)){ printf("ECHEC ligne %d : %s\n",__LINE__,#x); exit(1);} }while(0)
 static uint8_t F[4<<20], G[4<<20], buf[65536]; static long coupe=-1; static jmp_buf jb; static int ancien;
@@ -24,7 +25,7 @@ static void parcours(bool ecrit){ nf=0; DIR*r=opendir(rac); struct dirent*d; whi
 int main(int c,char**v){ rac=v[1]; memset(F,0xFF,sizeof F); for(int i=0x100000;i<0x182000;i++)F[i]=rand();   // reste d'une mise a jour
   ancien=1; VERIF(!lfs_format(&fs,&V)&&!lfs_mount(&fs,&V)); fs_ok=true; parcours(true); VERIF(!lfs_unmount(&fs)); ancien=0; memcpy(G,F,sizeof F);
   int k; for(k=0;;k++){ memcpy(F,G,sizeof F); coupe=k; bool fini=!setjmp(jb); if(fini)f_init(&N); coupe=-1; f_init(&N); VERIF(fs_ok&&fs.block_count==688); parcours(false); if(fini)break; }
-  printf("agrandissement OK : %d fichiers intacts, %d coupures de courant, %lu Ko libres sur %u\n",nf,k,(unsigned long)f_libre_ko(),688*4);
+  printf("agrandissement OK : %d fichiers intacts, %d coupures de courant, %lu Ko libres sur %u\n",nf,k,(unsigned long)f_libre_ko(&fs),688*4);
   // gros fichier par morceaux
   J(J_DISQUE,"MATHS","",0,0);
   static uint8_t big[200000]; for(int i=0;i<200000;i++)big[i]=rand(); for(uint32_t o=0;o<200000;o+=49152){uint32_t n=F_MIN(49152,200000-o); memcpy(buf,big+o,n); VERIF(!J(J_ECRIRE,"MATHS","GROS.DAT",n,o));}
@@ -38,4 +39,4 @@ int main(int c,char**v){ rac=v[1]; memset(F,0xFF,sizeof F); for(int i=0x100000;i
   uint8_t at[4]={1,0,0,0}; VERIF(!i_ajoute(3,at,0,"abc",3)); char im[20]; strcpy(im,i_chemin(i_ouvert[3],3)+5); VERIF(!J(J_IMP_SUPPR,im,"",0,0)); VERIF(!i_ajoute(3,at,0,"def",3)&&!i_clore(3)); printf("listing supprime en cours OK\n");
   // superbloc abime : rien n'est efface tout seul
   memcpy(G,F,sizeof F); for(int b=0;b<2;b++)for(int i=20;i<4096;i++)F[0x200000+b*4096+i]=0; memcpy(G,F,sizeof F); lfs_unmount(&fs); fs_ok=false; f_init(&N); VERIF(!fs_ok&&!memcmp(F,G,sizeof F)); VERIF(!J(J_FORMATE,"","",0,0)&&fs_ok&&fs.block_count==688); f_init(&N); VERIF(fs_ok); printf("disques illisibles : non effaces, reformatage sur demande OK\n");
-  memset(F,0,sizeof F); fs_ok=false; f_init(&N); VERIF(fs_ok&&fs.block_count==688); printf("Pico neuf OK, %lu Ko libres\n",(unsigned long)f_libre_ko()); return 0; }
+  memset(F,0,sizeof F); fs_ok=false; f_init(&N); VERIF(fs_ok&&fs.block_count==688); printf("Pico neuf OK, %lu Ko libres\n",(unsigned long)f_libre_ko(&fs)); return 0; }

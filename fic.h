@@ -21,8 +21,19 @@ enum { E_DISQUE = 128, E_SYNTAXE, E_IDENT, E_IDENT_PRISE = 132, E_FINCAT, E_ABSE
 
 void hal_heure(uint8_t h[7]);       // jour, mois, annee (0-99), heure, minute, seconde, dixieme
 
-static lfs_t fs;
+static lfs_t fs, fs2;                // memoire du Pico, extension (facultative)
 static bool fs_ok;
+// Chaque disque (premier element du chemin) vit sur l'un des deux. Un fichier ouvert garde le sien dans cfg->attrs, inutilise sinon.
+enum { X_ABSENT, X_VIERGE, X_PRET };
+#define NB_EXT 48
+static uint8_t f_ext;                // etat de l'extension
+static char f_extd[NB_EXT][17]; static uint8_t f_nextd, f_masques;
+static lfs_t *f_vol(const char *ch) {
+    size_t l = strcspn(ch, "/");
+    for (int i = 0; i < f_nextd; i++) if (strlen(f_extd[i]) == l && !memcmp(f_extd[i], ch, l)) return &fs2;
+    return &fs;
+}
+#define V_DE(f) ((f)->cfg->attrs ? &fs2 : &fs)
 #ifndef FS_BLOCS
 #define FS_BLOCS 688                // 2,7 Mo ; les disques plus petits des versions anterieures sont agrandis au demarrage
 #endif
@@ -40,8 +51,10 @@ typedef struct {
 static ouvert_t f_ouv[NB_OUVERTS];
 static uint8_t f_tmpb[512], f_tmpb2[512];
 
-static int f_open1(lfs_file_t *f, const char *ch, int fl) { static const struct lfs_file_config c = { .buffer = f_tmpb }; return lfs_file_opencfg(&fs, f, ch, fl, &c); }
-static int f_open2(lfs_file_t *f, const char *ch, int fl) { static const struct lfs_file_config c = { .buffer = f_tmpb2 }; return lfs_file_opencfg(&fs, f, ch, fl, &c); }
+static int f_openv(lfs_file_t *f, const char *ch, int fl, struct lfs_file_config *c) { lfs_t *v = f_vol(ch); c->attrs = v == &fs2 ? (struct lfs_attr *)&fs2 : NULL; return lfs_file_opencfg(v, f, ch, fl, c); }
+// deux configurations par tampon : changer celle d'un fichier encore ouvert sur l'autre volume l'egarerait
+static int f_open1(lfs_file_t *f, const char *ch, int fl) { static struct lfs_file_config c[2] = { { .buffer = f_tmpb }, { .buffer = f_tmpb } }; return f_openv(f, ch, fl, &c[f_vol(ch) == &fs2]); }
+static int f_open2(lfs_file_t *f, const char *ch, int fl) { static struct lfs_file_config c[2] = { { .buffer = f_tmpb2 }, { .buffer = f_tmpb2 } }; return f_openv(f, ch, fl, &c[f_vol(ch) == &fs2]); }
 
 // ---- noms ----
 static bool f_car(uint8_t c) { return (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || (c && strchr("$_-!#%&'()@^{}~", c)); }
@@ -98,9 +111,9 @@ static int f_lire_tete(const char *ch, uint8_t *h, uint32_t *taille) {
     lfs_file_t f; int e = f_open1(&f, ch, LFS_O_RDONLY);
     if (e < 0) return f_err(e);
     memset(h, 0, TETE);
-    lfs_file_read(&fs, &f, h, TETE);
-    if (taille) *taille = lfs_file_size(&fs, &f);
-    lfs_file_close(&fs, &f);
+    lfs_file_read(V_DE(&f), &f, h, TETE);
+    if (taille) *taille = lfs_file_size(V_DE(&f), &f);
+    lfs_file_close(V_DE(&f), &f);
     return 0;
 }
 
@@ -108,8 +121,8 @@ static int f_lire_tete(const char *ch, uint8_t *h, uint32_t *taille) {
 static void f_montage_ecrire(void) {
     lfs_file_t f;
     if (f_open1(&f, ".montage", LFS_O_WRONLY | LFS_O_CREAT | LFS_O_TRUNC) < 0) return;
-    lfs_file_write(&fs, &f, f_mont, sizeof f_mont);
-    lfs_file_close(&fs, &f);
+    lfs_file_write(V_DE(&f), &f, f_mont, sizeof f_mont);
+    lfs_file_close(V_DE(&f), &f);
 }
 static void f_formate(const struct lfs_config *c) { struct lfs_config k = *c; k.block_count = FS_BLOCS; lfs_format(&fs, &k); }
 // Des disquettes presentes mais illisibles ne sont jamais effacees sans qu'on le demande.
@@ -120,6 +133,37 @@ static bool f_monte(const struct lfs_config *c) {
     f_formate(c);
     return lfs_mount(&fs, c) >= 0;
 }
+#ifndef X_ATTENDU
+#define X_ATTENDU 0                 // extension demandee : un disque introuvable est peut-etre sur une carte retiree
+#endif
+// Disques de l'extension. Un nom deja pris dans le Pico cache celui de la carte.
+static void f_ext_lit(void) {
+    lfs_dir_t d; struct lfs_info i, k;
+    f_nextd = f_masques = 0;
+    if (f_ext != X_PRET || lfs_dir_open(&fs2, &d, "/") < 0) return;
+    while (lfs_dir_read(&fs2, &d, &i) > 0) {
+        if (i.type != LFS_TYPE_DIR || i.name[0] == '.' || strlen(i.name) > 16) continue;
+        if (f_nextd == NB_EXT || (fs_ok && lfs_stat(&fs, i.name, &k) >= 0)) { f_masques++; continue; }
+        strcpy(f_extd[f_nextd++], i.name);
+    }
+    lfs_dir_close(&fs2, &d);
+}
+// Jamais de formatage ici : une carte inconnue reste telle quelle tant qu'on ne demande pas de la preparer.
+static void f_ext_monte(const struct lfs_config *c) {
+    if (f_ext == X_PRET) lfs_unmount(&fs2);
+    f_ext = !c ? X_ABSENT : lfs_mount(&fs2, c) >= 0 ? X_PRET : X_VIERGE;
+    f_ext_lit();
+}
+static int f_ext_formate(const struct lfs_config *c, uint32_t blocs) {
+    if (!c) return E_DISQUE;
+    for (int i = 0; i < NB_OUVERTS; i++) if (f_ouv[i].used && f_vol(f_ouv[i].ch) == &fs2) return E_OUVERT;
+    if (f_ext == X_PRET) lfs_unmount(&fs2);
+    f_ext = X_VIERGE; f_nextd = 0;
+    struct lfs_config k = *c; k.block_count = blocs;
+    if (lfs_format(&fs2, &k) < 0) return E_DISQUE_ERR;
+    f_ext_monte(c);
+    return f_ext == X_PRET ? 0 : E_DISQUE_ERR;
+}
 static void f_init(const struct lfs_config *c) {
     memset(f_ident, ' ', sizeof f_ident); memset(f_com, 0, sizeof f_com);
     for (int i = 1; i < 32; i++) f_com[i][0] = 0xFF;
@@ -127,14 +171,14 @@ static void f_init(const struct lfs_config *c) {
     if (fs.block_count < FS_BLOCS) lfs_fs_grow(&fs, FS_BLOCS);
     fs_ok = true;
     lfs_file_t f; memset(f_mont, 0, sizeof f_mont);
-    if (f_open1(&f, ".montage", LFS_O_RDONLY) >= 0) { lfs_file_read(&fs, &f, f_mont, sizeof f_mont); lfs_file_close(&fs, &f); }
+    if (f_open1(&f, ".montage", LFS_O_RDONLY) >= 0) { lfs_file_read(V_DE(&f), &f, f_mont, sizeof f_mont); lfs_file_close(V_DE(&f), &f); }
     else { strcpy(f_mont[0], "SYSTEME"); strcpy(f_mont[1], "TRAVAIL"); f_montage_ecrire(); }
-    for (int i = 0; i < NB_DISQUES; i++) { f_mont[i][NOM_DISQUE - 1] = 0; if (f_mont[i][0]) lfs_mkdir(&fs, f_mont[i]); }
+    for (int i = 0; i < NB_DISQUES; i++) { f_mont[i][NOM_DISQUE - 1] = 0; if (f_mont[i][0] && f_vol(f_mont[i]) == &fs && !X_ATTENDU) lfs_mkdir(&fs, f_mont[i]); }
     lfs_mkdir(&fs, ".imp");
 }
-static uint32_t f_libre_ko(void) {
-    lfs_ssize_t u = lfs_fs_size(&fs);
-    return u < 0 ? 0 : (fs.block_count - u) * (fs.cfg->block_size / 1024);
+static uint32_t f_libre_ko(lfs_t *v) {
+    lfs_ssize_t u = lfs_fs_size(v);
+    return u < 0 ? 0 : (v->block_count - u) * (v->cfg->block_size / 1024);
 }
 
 // ---- reservations et droits ----
@@ -156,15 +200,15 @@ static int f_droit(const char *ch, uint8_t poste) {         // modification perm
 static int f_fermer(ouvert_t *o) {
     if (o->ecr && o->sale && o->entete) {
         uint8_t h[TETE];
-        lfs_file_seek(&fs, &o->f, 0, LFS_SEEK_SET);
-        if (lfs_file_read(&fs, &o->f, h, TETE) == TETE) {
+        lfs_file_seek(V_DE(&o->f), &o->f, 0, LFS_SEEK_SET);
+        if (lfs_file_read(V_DE(&o->f), &o->f, h, TETE) == TETE) {
             uint32_t l = o->len + TETE;
             h[19] = l; h[20] = l >> 8; h[21] = l >> 16; f_dates(h, false);
-            lfs_file_seek(&fs, &o->f, 0, LFS_SEEK_SET);
-            lfs_file_write(&fs, &o->f, h, TETE);
+            lfs_file_seek(V_DE(&o->f), &o->f, 0, LFS_SEEK_SET);
+            lfs_file_write(V_DE(&o->f), &o->f, h, TETE);
         }
     }
-    int e = lfs_file_close(&fs, &o->f);
+    int e = lfs_file_close(V_DE(&o->f), &o->f);
     o->used = 0;
     return f_err(e);
 }
@@ -186,11 +230,11 @@ static int f_ouvrir(const char *ch, uint8_t poste, bool ecr, uint8_t *nl) {
     if (libre < 0) return E_TABLE_FI;
     ouvert_t *o = &f_ouv[libre];
     o->c = (struct lfs_file_config){ .buffer = o->b };
-    e = lfs_file_opencfg(&fs, &o->f, ch, ecr ? LFS_O_RDWR : LFS_O_RDONLY, &o->c);
+    e = f_openv(&o->f, ch, ecr ? LFS_O_RDWR : LFS_O_RDONLY, &o->c);
     if (e < 0) return f_err(e);
     uint8_t h[TETE] = { 0 };
-    lfs_file_read(&fs, &o->f, h, TETE);
-    uint32_t t = lfs_file_size(&fs, &o->f);
+    lfs_file_read(V_DE(&o->f), &o->f, h, TETE);
+    uint32_t t = lfs_file_size(V_DE(&o->f), &o->f);
     o->entete = t >= TETE && f_est_nr(h);
     o->type = o->entete ? h[17] : 1; o->mode = o->entete ? h[18] : 0xFF;
     o->len = o->entete ? f_long(h, t) : t;
@@ -205,19 +249,19 @@ static int f_creer(const char *ch, uint8_t poste, uint8_t type, uint8_t mode, ui
     if (e < 0) return f_err(e);
     f_entete(h, f_ident[poste], type, mode, ord, appl, 0);
     if (f_temp[poste]) h[22] = 1;                           // repere des fichiers temporaires (octet inutilise a l'origine)
-    e = lfs_file_write(&fs, &f, h, TETE);
-    int e2 = lfs_file_close(&fs, &f);
+    e = lfs_file_write(V_DE(&f), &f, h, TETE);
+    int e2 = lfs_file_close(V_DE(&f), &f);
     return f_err(e < 0 ? e : e2);
 }
 static int f_lire(ouvert_t *o, uint32_t pos, uint8_t *b, uint32_t n) {
-    if (lfs_file_seek(&fs, &o->f, pos + (o->entete ? TETE : 0), LFS_SEEK_SET) < 0) return -1;
-    return lfs_file_read(&fs, &o->f, b, n);
+    if (lfs_file_seek(V_DE(&o->f), &o->f, pos + (o->entete ? TETE : 0), LFS_SEEK_SET) < 0) return -1;
+    return lfs_file_read(V_DE(&o->f), &o->f, b, n);
 }
 static int f_ecrire(ouvert_t *o, uint32_t pos, const uint8_t *b, uint32_t n) {
     uint32_t t = o->entete ? TETE : 0;
-    if (pos > o->len && (pos - o->len) / 1024 + 8 > f_libre_ko()) return E_PLEIN;       // le trou est rempli de zeros, comme sous MS-DOS
-    if (lfs_file_seek(&fs, &o->f, pos + t, LFS_SEEK_SET) < 0) return E_DISQUE_ERR;
-    int e = lfs_file_write(&fs, &o->f, b, n);
+    if (pos > o->len && (pos - o->len) / 1024 + 8 > f_libre_ko(V_DE(&o->f))) return E_PLEIN;       // le trou est rempli de zeros, comme sous MS-DOS
+    if (lfs_file_seek(V_DE(&o->f), &o->f, pos + t, LFS_SEEK_SET) < 0) return E_DISQUE_ERR;
+    int e = lfs_file_write(V_DE(&o->f), &o->f, b, n);
     if (e < 0) return f_err(e);
     if (pos + n > o->len) o->len = pos + n;
     o->sale = 1;
@@ -230,18 +274,18 @@ static void f_quitte(uint8_t p) {                           // CLEAR : tout ce q
     memset(f_com[p], 0, 32);
 }
 static int f_copier(const char *a, const char *b, uint8_t poste) {
-    lfs_file_t s, d; uint8_t t[256]; int e, n; struct lfs_info i; bool neuf = lfs_stat(&fs, b, &i) < 0;
+    lfs_file_t s, d; uint8_t t[256]; int e, n; struct lfs_info i; bool neuf = lfs_stat(f_vol(b), b, &i) < 0;
     if ((e = f_open1(&s, a, LFS_O_RDONLY)) < 0) return f_err(e);
-    if ((e = f_open2(&d, b, LFS_O_WRONLY | LFS_O_CREAT | LFS_O_TRUNC)) < 0) { lfs_file_close(&fs, &s); return f_err(e); }
+    if ((e = f_open2(&d, b, LFS_O_WRONLY | LFS_O_CREAT | LFS_O_TRUNC)) < 0) { lfs_file_close(V_DE(&s), &s); return f_err(e); }
     bool prem = true;
-    while ((n = lfs_file_read(&fs, &s, t, sizeof t)) > 0) {
+    while ((n = lfs_file_read(V_DE(&s), &s, t, sizeof t)) > 0) {
         if (prem && n >= TETE && f_est_nr(t)) { memcpy(t + 8, f_ident[poste], 8); f_dates(t, true); }
         prem = false;
-        if ((e = lfs_file_write(&fs, &d, t, n)) < 0) break;
+        if ((e = lfs_file_write(V_DE(&d), &d, t, n)) < 0) break;
     }
-    lfs_file_close(&fs, &s);
-    int e2 = lfs_file_close(&fs, &d);
-    if (e < 0) { if (neuf) lfs_remove(&fs, b); return f_err(e); }      // disque plein : l'ancien fichier reste intact
+    lfs_file_close(V_DE(&s), &s);
+    int e2 = lfs_file_close(V_DE(&d), &d);
+    if (e < 0) { if (neuf) lfs_remove(f_vol(b), b); return f_err(e); }      // disque plein : l'ancien fichier reste intact
     return f_err(e2);
 }
 static bool f_filtre(const uint8_t *f, const uint8_t *n) {
@@ -253,8 +297,9 @@ static int f_catalogue(uint8_t p, uint8_t d, const uint8_t *filtre, bool premier
     lfs_dir_t dir; struct lfs_info i; int n = 0, k = 0;
     if (premier) f_cat[p] = 0;
     *fin = true;
-    if (lfs_dir_open(&fs, &dir, f_mont[d - 1]) < 0) return 0;
-    while (lfs_dir_read(&fs, &dir, &i) > 0) {
+    lfs_t *v = f_vol(f_mont[d - 1]);
+    if (lfs_dir_open(v, &dir, f_mont[d - 1]) < 0) return 0;
+    while (lfs_dir_read(v, &dir, &i) > 0) {
         if (i.type != LFS_TYPE_REG) continue;
         if (k++ < f_cat[p]) continue;
         uint8_t nom[11]; f_eclate(i.name, nom);
@@ -269,7 +314,7 @@ static int f_catalogue(uint8_t p, uint8_t d, const uint8_t *filtre, bool premier
         e[11] = t >> 16; e[12] = t >> 8; e[13] = t;
         f_cat[p] = k;
     }
-    lfs_dir_close(&fs, &dir);
+    lfs_dir_close(v, &dir);
     return n;
 }
 
@@ -287,7 +332,7 @@ static int x_ouvrir(const char *ch, uint8_t p, bool ecr) {
     if (f_occupe(ch)) return E_OUVERT;
     if ((e = f_reserve(ch, p)) || (ecr && (e = f_droit(ch, p)))) return e;
     if ((e = f_open2(&x_f, ch, ecr ? LFS_O_RDWR : LFS_O_RDONLY)) < 0) return f_err(e);
-    if (lfs_file_read(&fs, &x_f, x_t, 2048) != 2048 || !f_est_nr(x_t) || x_t[17] != 5) { lfs_file_close(&fs, &x_f); return E_NON_INDEXE; }
+    if (lfs_file_read(V_DE(&x_f), &x_f, x_t, 2048) != 2048 || !f_est_nr(x_t) || x_t[17] != 5) { lfs_file_close(V_DE(&x_f), &x_f); return E_NON_INDEXE; }
     return 0;
 }
 static int x_creer(const char *ch, uint8_t p, uint8_t ord, uint8_t appl) {
@@ -296,18 +341,18 @@ static int x_creer(const char *ch, uint8_t p, uint8_t ord, uint8_t appl) {
     x_put(x_tab(0), 1); x_put(x_tab(1), 0x8200); x_put(x_tab(2), 3); x_put(x_tab(3), 0x8200);
     int e = f_open2(&x_f, ch, LFS_O_RDWR | LFS_O_CREAT | LFS_O_EXCL);
     if (e < 0) return f_err(e);
-    e = lfs_file_write(&fs, &x_f, x_t, 2048);
+    e = lfs_file_write(V_DE(&x_f), &x_f, x_t, 2048);
     return e < 0 ? f_err(e) : 0;
 }
 static int x_fermer(bool maj) {
     int e = 0;
     if (maj) {
-        uint32_t l = lfs_file_size(&fs, &x_f);
+        uint32_t l = lfs_file_size(V_DE(&x_f), &x_f);
         x_t[19] = l; x_t[20] = l >> 8; x_t[21] = l >> 16; f_dates(x_t, false);
-        lfs_file_seek(&fs, &x_f, 0, LFS_SEEK_SET);
-        e = lfs_file_write(&fs, &x_f, x_t, 2048);
+        lfs_file_seek(V_DE(&x_f), &x_f, 0, LFS_SEEK_SET);
+        e = lfs_file_write(V_DE(&x_f), &x_f, x_t, 2048);
     }
-    int e2 = lfs_file_close(&fs, &x_f);
+    int e2 = lfs_file_close(V_DE(&x_f), &x_f);
     return f_err(e < 0 ? e : e2);
 }
 static bool x_valide(unsigned n) { return n >= 1 && n <= 32000; }
@@ -336,8 +381,8 @@ static int x_lire(int i, uint32_t off, uint8_t *b, uint32_t n, bool *fin) {
         unsigned s = X16(x_tab(bl)); uint32_t l = s & 0x8000 ? s & 0x3FF : 512;
         while (lu < n && off + lu >= pos && off + lu < pos + l) {
             uint32_t o = off + lu - pos, k = F_MIN(l - o, n - lu);
-            lfs_file_seek(&fs, &x_f, bl * 512 + o, LFS_SEEK_SET);
-            if (lfs_file_read(&fs, &x_f, b + lu, k) != (int)k) return -1;
+            lfs_file_seek(V_DE(&x_f), &x_f, bl * 512 + o, LFS_SEEK_SET);
+            if (lfs_file_read(V_DE(&x_f), &x_f, b + lu, k) != (int)k) return -1;
             lu += k;
         }
         pos += l;
@@ -354,10 +399,10 @@ static int x_ecrire(int i, uint32_t off, const uint8_t *b, uint32_t n) {
         if (s & 0x8000) {
             if (pos + l != off + fait) return E_ENR_OFFSET;
             uint32_t k = F_MIN(512 - l, n - fait);
-            if (lfs_file_size(&fs, &x_f) < bl * 512) return E_DISQUE_ERR;
-            if (lfs_file_size(&fs, &x_f) == bl * 512) { lfs_file_seek(&fs, &x_f, 0, LFS_SEEK_END); if ((e = lfs_file_write(&fs, &x_f, z, 512)) < 0) return f_err(e); }
-            lfs_file_seek(&fs, &x_f, bl * 512 + l, LFS_SEEK_SET);
-            if (k && (e = lfs_file_write(&fs, &x_f, b + fait, k)) < 0) return f_err(e);
+            if (lfs_file_size(V_DE(&x_f), &x_f) < bl * 512) return E_DISQUE_ERR;
+            if (lfs_file_size(V_DE(&x_f), &x_f) == bl * 512) { lfs_file_seek(V_DE(&x_f), &x_f, 0, LFS_SEEK_END); if ((e = lfs_file_write(V_DE(&x_f), &x_f, z, 512)) < 0) return f_err(e); }
+            lfs_file_seek(V_DE(&x_f), &x_f, bl * 512 + l, LFS_SEEK_SET);
+            if (k && (e = lfs_file_write(V_DE(&x_f), &x_f, b + fait, k)) < 0) return f_err(e);
             fait += k; l += k;
             x_put(x_tab(bl), 0x8000 | l);
             if (fait == n) return 0;

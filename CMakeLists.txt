@@ -19,7 +19,7 @@ target_compile_options(nanotete_sniffer PRIVATE -Wall -Wextra)
 # Le reste du firmware est compile au plus court (MinSizeRel) ; la ligne garde son reglage d'origine
 set_source_files_properties(main.c PROPERTIES COMPILE_OPTIONS "-O3")
 target_compile_definitions(nanotete_sniffer PRIVATE PICO_PRINTF_SUPPORT_FLOAT=0 PICO_PRINTF_SUPPORT_EXPONENTIAL=0)
-target_link_libraries(nanotete_sniffer pico_stdlib pico_multicore hardware_pio hardware_dma)
+target_link_libraries(nanotete_sniffer pico_stdlib pico_multicore hardware_pio hardware_dma hardware_spi hardware_i2c)
 pico_enable_stdio_usb(nanotete_sniffer 1)
 pico_enable_stdio_uart(nanotete_sniffer 0)
 pico_add_extra_outputs(nanotete_sniffer)

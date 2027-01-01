@@ -14,34 +14,34 @@ static int i_clore(uint8_t p) {
     i_ouvert[p] = 0;
     int e = f_open1(&f, ch, LFS_O_RDWR);
     if (e < 0) return f_err(e);
-    lfs_file_read(&fs, &f, h, sizeof h); h[10] = 1;
-    lfs_file_seek(&fs, &f, 0, LFS_SEEK_SET); lfs_file_write(&fs, &f, h, sizeof h);
-    uint32_t t = lfs_file_size(&fs, &f) - IMP_TETE;
-    e = lfs_file_close(&fs, &f);
+    lfs_file_read(V_DE(&f), &f, h, sizeof h); h[10] = 1;
+    lfs_file_seek(V_DE(&f), &f, 0, LFS_SEEK_SET); lfs_file_write(V_DE(&f), &f, h, sizeof h);
+    uint32_t t = lfs_file_size(V_DE(&f), &f) - IMP_TETE;
+    e = lfs_file_close(V_DE(&f), &f);
     hal_evt(S_LISTING, p, t, h[0], ch + 5);
     return f_err(e);
 }
 static int i_oter(const char *ch) {                         // ch : .imp/IMPxx.yy ; un listing en cours est abandonne
     int p = atoi(ch + 11);
     if (p >= 0 && p < 32 && i_ouvert[p] && !strcmp(i_chemin(i_ouvert[p], p), ch)) i_ouvert[p] = 0;
-    return f_err(lfs_remove(&fs, ch));
+    return f_err(lfs_remove(f_vol(ch), ch));
 }
 static int i_ajoute(uint8_t p, const uint8_t *at, uint8_t appl, const uint8_t *d, uint32_t n) {     // at : exemplaires, -, imprimante, mode
     lfs_file_t f; int e; struct lfs_info inf;
     if (!i_ouvert[p]) {
-        for (int k = 0; k < 99; k++) { i_num = i_num % 99 + 1; if (lfs_stat(&fs, i_chemin(i_num, p), &inf) < 0) break; }
+        for (int k = 0; k < 99; k++) { i_num = i_num % 99 + 1; if (lfs_stat(f_vol(i_chemin), i_chemin(i_num, p), &inf) < 0) break; }
         uint8_t t[7]; hal_heure(t);
         uint8_t h[IMP_TETE] = { at[3], at[0] ? at[0] : 1, at[2], p, t[0], t[1], t[2], t[3], t[4], appl };
         if ((e = f_open1(&f, i_chemin(i_num, p), LFS_O_WRONLY | LFS_O_CREAT | LFS_O_TRUNC)) < 0) return f_err(e);
-        e = lfs_file_write(&fs, &f, h, sizeof h);
-        int e2 = lfs_file_close(&fs, &f);
+        e = lfs_file_write(V_DE(&f), &f, h, sizeof h);
+        int e2 = lfs_file_close(V_DE(&f), &f);
         if (e < 0 || e2 < 0) return f_err(e < 0 ? e : e2);
         i_ouvert[p] = i_num;
     }
     if (!n) return 0;
     if ((e = f_open1(&f, i_chemin(i_ouvert[p], p), LFS_O_WRONLY | LFS_O_APPEND)) < 0) return f_err(e);
-    e = lfs_file_write(&fs, &f, d, n);
-    int e2 = lfs_file_close(&fs, &f);
+    e = lfs_file_write(V_DE(&f), &f, d, n);
+    int e2 = lfs_file_close(V_DE(&f), &f);
     return f_err(e < 0 ? e : e2);
 }
 static uint16_t i_pos[32];
@@ -55,7 +55,7 @@ static int i_liste(uint8_t p, uint8_t filtre, bool debut, uint8_t *b, int max, b
         if (k++ < i_pos[p]) continue;
         snprintf(ch, sizeof ch, ".imp/%.12s", i.name);
         if (f_open1(&f, ch, LFS_O_RDONLY) < 0) continue;
-        lfs_file_read(&fs, &f, h, sizeof h); lfs_file_close(&fs, &f);
+        lfs_file_read(V_DE(&f), &f, h, sizeof h); lfs_file_close(V_DE(&f), &f);
         if (!h[10] || (filtre && h[3] != filtre)) continue;
         if (n == max) { *fin = false; break; }
         uint8_t *e = b + 21 * n++; uint32_t t = i.size - IMP_TETE;
@@ -156,20 +156,20 @@ static void s_service(lien_t *l, uint8_t ctr, uint8_t cta) {
         }
         case 45: CHEMIN(ch, 9);                     // supprimer
             if ((e = f_droit(ch, p)) || (e = f_occupe(ch))) FINI(e);
-            FINI(x_partiel(ch) ? E_PARTIEL : f_err(lfs_remove(&fs, ch)));
+            FINI(x_partiel(ch) ? E_PARTIEL : f_err(lfs_remove(f_vol(ch), ch)));
         case 46: {                                  // renommer (meme disque)
             CHEMIN(ch, 9);
             if ((e = f_nom(c + 22, ch2 + sprintf(ch2, "%s/", f_mont[c[9] - 1]))) || (e = f_droit(ch, p)) || (e = f_occupe(ch))) FINI(e);
             struct lfs_info i;
-            if (lfs_stat(&fs, ch2, &i) >= 0) FINI(E_EXISTE);
-            FINI(f_err(lfs_rename(&fs, ch, ch2)));
+            if (lfs_stat(f_vol(ch2), ch2, &i) >= 0) FINI(E_EXISTE);
+            FINI(f_err(lfs_rename(f_vol(ch), ch, ch2)));
         }
         case 47: {                                  // copier
             CHEMIN(ch, 9); CHEMIN(ch2, 21);
             struct lfs_info i;
             if (!strcmp(ch, ch2)) FINI(E_EXISTE);
             if ((e = f_reserve(ch, p)) || (e = f_occupe(ch2))) FINI(e);
-            if (lfs_stat(&fs, ch2, &i) >= 0 && (e = f_droit(ch2, p))) FINI(e);
+            if (lfs_stat(f_vol(ch2), ch2, &i) >= 0 && (e = f_droit(ch2, p))) FINI(e);
             FINI(f_copier(ch, ch2, p));
         }
         case 48: {                                  // imprimer des donnees
@@ -189,19 +189,19 @@ static void s_service(lien_t *l, uint8_t ctr, uint8_t cta) {
         }
         case 51: {
             if (!c[9] || c[9] > NB_DISQUES || !f_mont[c[9] - 1][0]) FINI(E_DISQUE);
-            uint32_t k = f_libre_ko(); cr[1] = k >> 8; cr[2] = k; ncr = 3;
+            uint32_t k = F_MIN(f_libre_ko(f_vol(f_mont[c[9] - 1])), 65535); cr[1] = k >> 8; cr[2] = k; ncr = 3;
             FINI(0);
         }
         case 52: case 53: {                         // attributs
             if (!(o = f_num(c[9], p))) FINI(E_NL);
             if (!o->entete) FINI(E_SANS_ENTETE);
             if (cta == 53 && !o->ecr) FINI(E_DEJA_LEC);
-            lfs_file_seek(&fs, &o->f, 0, LFS_SEEK_SET);
-            if (lfs_file_read(&fs, &o->f, s_blk, TETE) != TETE) FINI(E_DISQUE_ERR);
+            lfs_file_seek(V_DE(&o->f), &o->f, 0, LFS_SEEK_SET);
+            if (lfs_file_read(V_DE(&o->f), &o->f, s_blk, TETE) != TETE) FINI(E_DISQUE_ERR);
             if (cta == 52) { memset(s_blk + 8, 0, 8); if (!s_vers_poste(l, page, adr, s_blk, F_MIN(nb, TETE))) { s_echec(l, "attributs"); return; } FINI(0); }
             memcpy(s_blk + 80, c + 10, 48);
-            lfs_file_seek(&fs, &o->f, 0, LFS_SEEK_SET); o->sale = 1;
-            FINI(f_err(lfs_file_write(&fs, &o->f, s_blk, TETE)));
+            lfs_file_seek(V_DE(&o->f), &o->f, 0, LFS_SEEK_SET); o->sale = 1;
+            FINI(f_err(lfs_file_write(V_DE(&o->f), &o->f, s_blk, TETE)));
         }
         case 54: if (c[9] && c[9] != 0xFF) FINI(E_PARAM); f_temp[p] = c[9]; FINI(0);
         case 56: i_clore(p); f_quitte(p); f_com[p][0] = l->ord; f_com[p][1] = l->appl; FINI(0);
@@ -222,7 +222,7 @@ static void s_service(lien_t *l, uint8_t ctr, uint8_t cta) {
             if (cta == 64 || cta == 66 || cta == 67 || cta == 68) { if (en < 1 || en > 32000) FINI(E_PARAM); }
             if (cta == 65 && (en > 32000 || en < -31999)) FINI(E_PARAM);
             if (en > 0 && cta != 69 && cta != 70 && (e = x_reserve(ch, en, p))) FINI(e);
-            if (lfs_stat(&fs, ch, &inf) < 0 && (cta == 64 || cta == 67)) e = x_creer(ch, p, l->ord, l->appl); else e = x_ouvrir(ch, p, ecr);
+            if (lfs_stat(f_vol(ch), ch, &inf) < 0 && (cta == 64 || cta == 67)) e = x_creer(ch, p, l->ord, l->appl); else e = x_ouvrir(ch, p, ecr);
             if (e) FINI(e);
             if (cta == 69 || cta == 70) {
                 unsigned v = 0;
@@ -264,7 +264,7 @@ static void s_service(lien_t *l, uint8_t ctr, uint8_t cta) {
                 if (i < 0) { x_fermer(false); FINI(E_ENR_ABSENT); }
                 x_oter(i); bool vide = !x_suivant(0);
                 e = x_fermer(true);
-                if (vide) lfs_remove(&fs, ch);
+                if (vide) lfs_remove(f_vol(ch), ch);
                 FINI(e);
             }
             if (!off) {                             // debut d'enregistrement : l'ancien est remplace
@@ -295,7 +295,7 @@ static void s_service(lien_t *l, uint8_t ctr, uint8_t cta) {
         case 2: case 3: {
             if ((e = f_nom(c + 10, ch2))) FINI(e);
             struct lfs_info i; snprintf(ch, sizeof ch, ".imp/%s", ch2);
-            if (lfs_stat(&fs, ch, &i) < 0) FINI(E_ABS_SPOOL);
+            if (lfs_stat(f_vol(ch), ch, &i) < 0) FINI(E_ABS_SPOOL);
             if (cta == 3) FINI(i_oter(ch));
             cr[1] = 3; ncr = 2; FINI(0);
         }

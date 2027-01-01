@@ -32,6 +32,7 @@ void hal_fire(uint32_t g){ (void)g; if(lost()||lead_tx<min_lead)return; assert(t
 void hal_echo_tx(uint32_t g,uint32_t l){ (void)g;(void)l; uint8_t r[70]={0,0,P}; memcpy(r+3,cur,clen); memcpy(reply,r,clen+3); rn=clen+3; }
 bool hal_echo_rx(uint32_t t){ (void)t; return echo_ok; }
 int hal_recv(uint8_t*b,size_t m,uint32_t t){ (void)t; if(rn<0)return -1; assert((size_t)rn<=m); memcpy(b,reply,rn); int n=rn; rn=-1; return n; }
+void hal_ext_monte(void){} int hal_ext_formate(void){return 128;} uint32_t hal_ext_ko(void){return 0;}
 void hal_wait(uint32_t u){(void)u;}
 void hal_evt(uint8_t t,uint8_t p,uint32_t a,uint32_t b,const char*s){ (void)p;(void)b; if(t==S_LANCE) strcpy(lastfile,s); if(!lossy) printf("  evt %d a=%lu %s\n",t,(unsigned long)a,s); }
 static int req(uint8_t cta,uint16_t nb,uint16_t adr,const uint8_t*x,int nx){ uint8_t c[60]={9,cta,nb>>8,nb,0,adr>>8,adr,2,1}; memcpy(c+9,x,nx); int n=(9+nx+3)&~3; if(n<12)n=12; memset(cur,0,64); memcpy(cur,c,n); clen=n; errcode=-1; waiting=0; s_appel(0xF0|n/4,P,0); return errcode; }

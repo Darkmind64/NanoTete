@@ -48,6 +48,36 @@ Fie-toi aux **numéros gravés** sur la prise, pas à un dessin vu d'un côté o
 
 **Le bouchon.** À l'extrémité opposée au Pico, dans la dernière prise : 100 Ω entre 1 et 4, 100 Ω entre 3 et 5, 1 kΩ entre 5 et 2. Côté Pico, les modules bleus portent en général déjà leur résistance de 120 Ω.
 
+## Extension de stockage (facultative)
+
+Le Pico garde 2,7 Mo de disquettes dans sa propre mémoire. Une carte SD **ou** des mémoires I2C ajoutent un deuxième espace, à choisir dans **Paramètres, Stockage**. ⚠️ Ces pilotes ont été essayés face à des modèles logiciels, **jamais encore sur du vrai matériel**.
+
+Tout se branche en **3,3 V** (broche 36), jamais en 5 V, Pico éteint.
+
+**Carte SD**, en mode SPI. Prends un module sans régulateur 5 V, ou un simple adaptateur microSD.
+
+| Pico 2 W | Carte SD |
+|---|---|
+| 3V3 (broche 36) | VCC |
+| GND (broche 23) | GND |
+| GP16 (broche 21) | MISO (DO) |
+| GP17 (broche 22) | CS |
+| GP18 (broche 24) | SCK |
+| GP19 (broche 25) | MOSI (DI) |
+
+Garde des fils courts, moins de 10 cm, et 100 nF entre VCC et GND près de la carte. NanoTete utilise au plus 128 Mo. La carte est préparée à son format (littlefs) : **tout son contenu est effacé**, et un PC ne sait pas la relire. Pour sauvegarder, sers-toi de « Tout sauvegarder ».
+
+**Mémoires I2C** : 24C256, 24C512, 24CM01, 24CM02, ou leurs équivalents FRAM.
+
+| Pico 2 W | Mémoire (boîtier DIP-8) |
+|---|---|
+| 3V3 (broche 36) | VCC (8) |
+| GND (broche 23) | GND (4) et WP (7) |
+| GP20 (broche 26) | SDA (5), avec 4,7 kΩ vers le 3,3 V |
+| GP21 (broche 27) | SCL (6), avec 4,7 kΩ vers le 3,3 V |
+
+Chaque puce a son adresse, à partir de 0 et sans trou, fixée par A0, A1 et A2 (broches 1 à 3) : première puce, les trois à GND ; deuxième, A0 au 3,3 V. Deux 24C512 donnent 128 Ko, de quoi garder quelques programmes. Les 24C02 à 24C16 ne conviennent pas.
+
 ## Interrupteurs du boîtier
 
 Réglages utilisés ici, à confirmer avec la notice de ton boîtier (les modèles varient) :

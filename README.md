@@ -25,6 +25,8 @@
 - **Page web** : postes en direct, gestion des disquettes, éditeur BASIC, envoi de programmes, sauvegarde et restauration.
 - **Prise en main à distance** : l'écran et le clavier du TO7/70 dans le navigateur.
 - **Écran « Serveur »** : une console 80 × 25 inspirée du logiciel de l'époque, avec ses menus, et une invite façon DOS.
+- **Outils de mesure** : qualité de la liaison poste par poste, trames expliquées en clair, analyseur logique, recherche automatique des limites de chaque réglage.
+- **Stockage en option** : carte SD ou mémoires I2C.
 - **Mises à jour par le WiFi**, avec retour automatique à l'ancienne version si la nouvelle ne démarre pas.
 - **Relais PC (facultatif)** : pose des questions à une IA locale depuis le TO7, météo, actualités, agenda, impressions.
 
@@ -47,6 +49,7 @@
 | Relais : agenda | ⚠️ testé seulement en simulation |
 | Arrêt du serveur ou redémarrage du Pico pendant qu'un poste travaille | ✅ sur du vrai matériel |
 | Gros volumes, disque plein, coupures de courant | ⚠️ testé en simulation |
+| Carte SD, mémoires I2C | ⚠️ testé seulement en simulation |
 | MO5 + BASIC réseau, NRDOS, prise en main | ✅ sur du vrai matériel |
 | MO5 : LOGO dans la cartouche de 64 Ko | ✅ démarre sur du vrai matériel ; ❌ pas de fichiers (il demande un lecteur Thomson, que le serveur n'imite pas) ni de prise en main |
 | MO5 : `NODE:` ou `CLONE` vers un poste éteint | ❌ fige le MO5 au bout de 18 s (le TO7/70 rend l'erreur 53) |

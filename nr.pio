@@ -15,9 +15,10 @@
     nop          side 1 [1]
 .wrap
 
-; Analyseur logique : attend un 0 sur la ligne de donnees puis enregistre les 2 lignes a 5 MHz
+; Analyseur logique : attend un front montant d'horloge puis enregistre les 2 lignes a 5 MHz
 .program nr_cap
-    wait 0 pin 0
+    wait 0 pin 1
+    wait 1 pin 1
 .wrap_target
     in pins, 2
 .wrap
