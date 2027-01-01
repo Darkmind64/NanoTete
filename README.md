@@ -8,7 +8,7 @@
 >
 > Concrètement :
 > - Je ne peux pas garantir la qualité du code, ni répondre à toutes les questions techniques à son sujet.
-> - Il fonctionne **chez moi**, avec **un TO7/70 et un MO5**, un seul à la fois. Plusieurs postes en même temps n'ont **jamais été essayés sur du vrai matériel**.
+> - Il fonctionne **chez moi**, avec **un TO7/70 et un MO5**, ensemble ou séparément. Je n'ai **jamais essayé plus de deux postes**.
 > - La page web n'est **pas faite pour être exposée sur Internet** : pas de HTTPS, et la lecture des fichiers est libre pour toute personne de ton réseau local.
 > - Tu branches un montage maison sur une machine de collection. **Vérifie ton câblage**, garde des sauvegardes, et fais-le à tes risques : aucune garantie, aucune responsabilité.
 >
@@ -50,7 +50,8 @@
 | MO5 + BASIC réseau, NRDOS, prise en main | ✅ sur du vrai matériel |
 | MO5 : LOGO dans la cartouche de 64 Ko | ✅ démarre sur du vrai matériel ; ❌ pas de fichiers (il demande un lecteur Thomson, que le serveur n'imite pas) ni de prise en main |
 | MO5 : `NODE:` ou `CLONE` vers un poste éteint | ❌ fige le MO5 au bout de 18 s (le TO7/70 rend l'erreur 53) |
-| Plusieurs postes en même temps | ❌ prévu, jamais essayé |
+| TO7/70 et MO5 en même temps | ✅ sur du vrai matériel, mais [sensible au câblage](docs/DEPANNAGE.md#deux-postes-ensemble) |
+| Plus de deux postes | ❌ prévu, jamais essayé |
 | LOGO et LSE réseau | ❌ ne tiennent pas en mémoire sur le TO7/70 |
 
 ## Il te faut

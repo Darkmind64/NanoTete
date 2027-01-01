@@ -24,6 +24,14 @@ Commence par l'onglet **Postes** (qui parle ?) puis **Technique** (journal déta
 
 `moniteur.ps1`, Pico en USB, montre les mêmes trames et les enregistre dans un fichier `capture_….txt`.
 
+## Deux postes ensemble
+
+Chaque poste marche seul, mais à deux les chargements échouent par moments (beaucoup de reprises, « pas d'écho », copies d'écran ratées) : c'est le câblage qu'il faut regarder en premier.
+
+- **Change l'ordre des postes sur le câble**, en laissant le bouchon dans la dernière prise. Chez moi, dans l'ordre Pico, TO7/70, MO5, environ une copie d'écran sur trois échouait. Les deux postes intervertis, plus aucune sur plus de 1 400. Je ne sais pas si c'est l'ordre lui-même ou un contact refait en rebranchant.
+- Tout éteint, vérifie la ligne au multimètre : environ 55 Ω entre 1 et 4, et entre 3 et 5.
+- Essaie aussi chaque boîtier seul, à chaque place.
+
 ## Le menu s'affiche, mais…
 
 | Symptôme | Cause probable |

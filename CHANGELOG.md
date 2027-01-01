@@ -1,6 +1,7 @@
 # Versions
 
 ## 2.12
+- TO7/70 et MO5 essayés ensemble sur du vrai matériel, et une rubrique de dépannage pour le câblage à deux postes.
 - La page web ne demande plus de clé : toute personne du réseau local peut agir. Seule la mise à jour du firmware en demande encore une, lue par `maj.ps1`.
 - Corrigé : la page affichait « Pico injoignable » en permanence (défaut de la 2.11, jamais publiée).
 
