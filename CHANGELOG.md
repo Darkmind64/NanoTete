@@ -1,5 +1,8 @@
 # Versions
 
+## 2.18
+- **Poste émulé** : un TO7/70 ou un MO5 tourne dans la page web et se sert du serveur comme un vrai poste (menu, BASIC, LOGO, LSE, fichiers, messagerie, jeux à deux). Ses mémoires mortes se copient depuis ta propre machine, par le réseau.
+
 ## 2.17
 - **Bataille navale** (`NAVALE`) : deux postes l'un contre l'autre, ou un poste contre la machine.
 - **Quiz** (`QUIZ`) : seul ou à plusieurs postes, 80 questions fournies dans `QUIZ.DAT`, que tu peux compléter.

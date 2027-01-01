@@ -2,7 +2,7 @@
 #pragma once
 #include <stdlib.h>
 static bool s_prend_n(lien_t *l, uint8_t p, int essais) {
-    if (s_ailleurs[p]) return false;
+    if (s_ailleurs[p] || v_poste[p]) return false;  // un poste emule ne s'appelle pas par la ligne
     const uint8_t c[15] = { p, 0, 0, 1, 0, 0, 0, 0, 0, 0, postes[p].ord, 0 };
     memset(l, 0, sizeof *l);
     l->p = p; l->ord = postes[p].ord;
@@ -110,12 +110,19 @@ static bool c_ecran(uint8_t p, uint8_t *b) {
     return c_script(p, s, sizeof s, b, 16000) == 16000;
 }
 
+static void v_parti(uint8_t p) { v_poste[p] = false; i_clore(p); f_quitte(p); f_com[p][0] = 0xFF; postes[p].etat = P_ABSENT; postes[p].appels = 0; hal_evt(S_PARTI, p, 0, 0, ""); }
+
 // Un poste qu'on eteint ne previent pas : ceux qui se taisent sont appeles de temps en temps, seulement si la page est ouverte
 static bool s_presence(uint32_t ms) {
     static uint32_t dern[32]; static uint8_t manque[32]; static int p;
     p = p % 31 + 1;
     volatile poste_t *P = &postes[p];
     if (P->etat == P_ABSENT && !P->appels) return false;
+    if (v_poste[p]) {                               // sa page fait signe toutes les 5 s
+        if (ms - P->vu_ms < 20000) return false;
+        v_parti(p);
+        return false;
+    }
     uint32_t t = ms - P->vu_ms < ms - dern[p] ? P->vu_ms : dern[p];
     if (ms - t < (P->etat == P_ABSENT ? 60000 : manque[p] ? 4000 : 15000)) return false;
     lien_t l; bool la;
@@ -430,6 +437,10 @@ static int j_faire(travail_t *j) {
             s_muet = true; e = t_tele(j->n, k, n, strtoul(j->a, NULL, 10), j->b[0] == '1', j->buf, &j->len); s_muet = false;
             return e;
         }
+        case J_POSTE:                               // poste emule : sans donnees, simple signe de vie
+            if (j->a[0]) { if (v_poste[j->n & 31]) v_parti(j->n); return 0; }
+            if (!j->len) return v_poste[j->n & 31] ? 0 : E_ABSENT;
+            return v_appel(j->n, j->buf, j->len, F_MIN(j->max, 65536u), &j->len);
         case J_MODE: for (int x = 0; x < 32; x++) f_temp[x] = j->n; return 0;
         case J_PROTEGE: {
             uint8_t h[TETE]; lfs_file_t f;

@@ -1,0 +1,31 @@
+// Poste emule par la page web : il n'est pas sur la ligne. Sa consigne arrive par HTTP avec les donnees qu'elle designe ;
+// ce que le serveur ferait dans sa memoire part dans la reponse : 'W' page adresse(2) longueur(2) donnees, 'C' longueur consigne.
+#pragma once
+static bool v_poste[32];                            // numeros tenus par un poste emule
+static bool v_on, v_trop;                           // echange en cours ; reponse trop longue
+static uint8_t *v_out; static uint32_t v_len, v_max;
+static const uint8_t *v_zone; static uint32_t v_nz; static uint16_t v_adr; static uint8_t v_page, v_der[2];
+static uint8_t *v_place(uint32_t n) {
+    if (v_trop || v_len + n > v_max) { v_trop = true; return NULL; }
+    v_len += n;
+    return v_out + v_len - n;
+}
+static bool v_consigne(const uint8_t *c, uint32_t n) {
+    uint8_t *o = c[0] ? v_place(n + 2) : v_out;     // code tache 0 : simple annonce d'un transfert
+    if (!o) return false;
+    if (c[0]) { o[0] = 'C'; o[1] = n; memcpy(o + 2, c, n); }
+    return true;
+}
+static bool v_ecrit(uint8_t page, uint16_t adr, const uint8_t *d, uint32_t n) {
+    uint8_t *o = v_place(n + 6);
+    if (!o) return false;
+    o[0] = 'W'; o[1] = page; o[2] = adr >> 8; o[3] = adr; o[4] = n >> 8; o[5] = n; memcpy(o + 6, d, n);
+    if (n == 2) memcpy(v_der, d, 2);
+    return true;
+}
+static bool v_lit(uint8_t page, uint16_t adr, uint8_t *d, uint32_t n) {
+    if (adr == 0xEFFA && n == 2) { memcpy(d, v_der, 2); return true; }      // epreuve de la cartouche de 64 Ko : l'emulateur en a une
+    if (page != v_page || adr < v_adr || adr - v_adr + n > v_nz) return false;
+    memcpy(d, v_zone + (adr - v_adr), n);
+    return true;
+}

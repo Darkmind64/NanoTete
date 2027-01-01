@@ -375,7 +375,7 @@ static void __not_in_flash_func(core1_main)(void) {
             travail_t *j = w_trav;
             __dmb();
             if (j->op == J_CONFIRME) { gardien_confirme(); j->res = 0; } else if (j->op == J_REGLE) j->res = reg_applique();
-            else j->res = j_faire(j);
+            else { j->res = j_faire(j); if (j->op == J_POSTE && !j->res) postes[j->n & 31].vu_ms = time_us_64() / 1000; }
             w_trav = NULL; __dmb(); w_fini = true;
             rx_flush();
         }
@@ -606,9 +606,9 @@ size_t suivi_json(uint32_t n, char *b, size_t max) {
         volatile poste_t *p = &postes[i];
         if (p->etat == P_ABSENT || l > max - 400) continue;
         char f[13]; for (int k = 0; k < 13; k++) f[k] = p->fichier[k];
-        l += snprintf(b + l, max - l, "%s{\"n\":%d,\"etat\":%u,\"ord\":%u,\"fichier\":\"%s\",\"fait\":%lu,\"total\":%lu,\"appels\":%lu,\"reprises\":%lu,\"vu\":%lu}",
+        l += snprintf(b + l, max - l, "%s{\"n\":%d,\"etat\":%u,\"ord\":%u,\"fichier\":\"%s\",\"fait\":%lu,\"total\":%lu,\"appels\":%lu,\"reprises\":%lu,\"vu\":%lu,\"emule\":%d}",
                       v ? "," : "", i, p->etat, p->ord, f, (unsigned long)p->fait, (unsigned long)p->total,
-                      (unsigned long)p->appels, (unsigned long)p->reprises, (unsigned long)p->vu_ms);
+                      (unsigned long)p->appels, (unsigned long)p->reprises, (unsigned long)p->vu_ms, v_poste[i]);
         v = true;
     }
     if (n > suivi_n) n = 0;
@@ -640,6 +640,7 @@ size_t liaison_json(char *b, size_t max) {                 // analyseur : 0 vide
     }
     return l + snprintf(b + l, max - l, "]}");
 }
+bool tete_active(void) { return tete_on; }
 size_t tableau_json(char *b, size_t max) {                  // messagerie : une ligne par poste
     size_t l = snprintf(b, max, "[");
     for (int i = 0; i < 32; i++) {

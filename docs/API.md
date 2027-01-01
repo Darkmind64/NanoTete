@@ -43,6 +43,7 @@ Réponses : `200` ; `403` en-tête absent, ou clé fausse pour `/ota` ; `409` re
 | `/programme?p=&d=&f=`, `/module?p=&d=&f=` | lance un programme, un langage |
 | `/ecran?p=` | copie d'écran : 8000 octets de forme, 8000 de couleur |
 | `/tele?p=&m=&c=`, `/stop?p=` | prise en main ; arrêt du programme |
+| `/poste?p=` | consigne d'un poste émulé : longueur (1), consigne, données ; rend les opérations à faire (`W` page, adresse (2), longueur (2), données ; `C` longueur, consigne). Corps vide : signe de vie ; `fin=1` : départ |
 | `/cmd?c=` | commande d'une lettre, comme en USB ; `0` arrête le réseau, `1` le relance, `a` arme l'analyseur, `r` l'arme pour le prochain raté, `z` remet les compteurs à zéro, `R` redémarre |
 | `/ota` | mise à jour du firmware, avec les en-têtes `X-Cle` et `X-Crc32` |
 | `/formate` | reformate les disquettes, **seulement** si elles sont illisibles |

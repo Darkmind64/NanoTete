@@ -191,6 +191,11 @@ static void ordre(conn_t *c) {
         if (e) resultat(c, e); else { char t[8]; snprintf(t, sizeof t, "%u", tampon[0] << 8 | tampon[1]); text(c, "200 OK", t); }
     }
     else if (EST("POST /formate")) resultat(c, travail(J_FORMATE, 0, "", "", &z));
+    else if (EST("POST /poste") && poste) {                         // poste emule par la page
+        if (!tete_active()) { text(c, "409 Refus", "-1"); return; }
+        int e = travail(J_POSTE, p, arg_n(c, "fin") ? "fin" : "", "", &l);
+        if (e) resultat(c, e); else reply(c, "200 OK", "application/octet-stream", "", (char *)tampon, l, false);
+    }
     else if (EST("POST /script") && poste) {
         int e = travail(J_SCRIPT, p, "", "", &l);
         if (e) resultat(c, e); else reply(c, "200 OK", "application/octet-stream", "", (char *)tampon, l, false);

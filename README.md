@@ -24,6 +24,7 @@
 - **Messagerie** entre les postes et le serveur, heure et date du réseau.
 - **Page web** : postes en direct, gestion des disquettes, éditeur BASIC, envoi de programmes, sauvegarde et restauration.
 - **Prise en main à distance** : l'écran et le clavier du TO7/70 dans le navigateur.
+- **Poste émulé** : un TO7/70 ou un MO5 dans le navigateur, pour essayer un programme à plusieurs avec une seule vraie machine.
 - **Écran « Serveur »** : une console 80 × 25 qui reprend les écrans et les touches du logiciel serveur 3.3, et une invite façon DOS.
 - **Outils de mesure** : qualité de la liaison poste par poste, trames expliquées en clair, analyseur logique, recherche automatique des limites de chaque réglage.
 - **Mode classe** : tous les écrans côte à côte, un programme ou un message pour tous.
@@ -55,6 +56,7 @@
 | MO5 : LOGO dans la cartouche de 64 Ko, avec ses fichiers et la prise en main | ✅ sur du vrai matériel |
 | MO5 : LSE dans la cartouche de 64 Ko | ✅ programmes et fichiers essayés sur du vrai matériel |
 | Bataille navale et quiz à plusieurs | ✅ TO7/70 contre MO5 ; quiz jamais essayé à plus de deux |
+| Poste émulé (TO7/70, MO5) | ✅ avec le vrai Pico ; MO5 émulé contre un vrai TO7/70 à la bataille navale ; LOGO et LSE essayés seulement avec le serveur sur PC |
 | Page Classe, historique de la liaison | ✅ avec deux postes |
 | Sauvegarde automatique sur carte SD | ⚠️ testé seulement en simulation |
 | MO5 : `NODE:` ou `CLONE` vers un poste éteint | ❌ fige le MO5 au bout de 18 s (le TO7/70 rend l'erreur 53) |

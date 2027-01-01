@@ -62,6 +62,7 @@ static volatile uint8_t s_ailleurs[32];             // ce poste en appelle un au
 static bool t_ok[32];                               // moniteur reconnu ; oublie quand le poste redemarre
 
 typedef struct { uint8_t p, n, clen, ord, appl; bool force; uint8_t cons[64]; } lien_t;     // liaison en cours
+#include "virtuel.h"
 static uint8_t s_buf[1100], s_rx[1100];
 RAPIDE_D static uint8_t S_GAP[5] = { 80, 50, 120, 30, 150 };
 
@@ -106,9 +107,11 @@ RAPIDE static bool s_consigne(lien_t *l, uint8_t ctr, uint16_t nb, uint8_t page,
     uint8_t c[64] = { ctr, s_cta, nb >> 8, nb, page, adr >> 8, adr, l->ord, l->appl };
     if (ndk > 48) return false;
     if (ndk) memcpy(c + 9, dk, ndk);
+    if (v_on) return v_consigne(c, 9 + ndk);
     return s_double(l, 0xD0, c, (9 + ndk + 3) & ~3u, "consigne");
 }
 RAPIDE static bool s_libere(lien_t *l) {
+    if (v_on) return true;
     for (int e = 0; e < 5; e++) {
         qual[l->p].essais++;
         hal_send3(l->p, 0xC0, R.silence, e & 1 ? 2 * R.fanions : R.fanions);
@@ -139,9 +142,11 @@ static const fichier_t *s_cherche(const char *nom11) {
 // Transferts avec la memoire du poste, par blocs. L'adresse et la page sont celles de sa consigne.
 static uint8_t s_blk[S_BLOC];
 static bool s_vers_poste(lien_t *l, uint8_t page, uint16_t adr, const uint8_t *d, uint32_t n) {
+    if (v_on) return v_ecrit(page, adr, d, n);
     return s_consigne(l, 0, n, page, adr, NULL, 0) && s_double(l, 0x80, d, n, "bloc de donnees");
 }
 static bool s_du_poste(lien_t *l, uint8_t page, uint16_t adr, uint8_t *d, uint32_t n) {
+    if (v_on) return v_lit(page, adr, d, n);
     if (!s_consigne(l, 0, n, page, adr, NULL, 0)) return false;
     for (int e = 0; e < R.essais; e++) {
         CAPTURE_ARME();
@@ -298,6 +303,7 @@ RAPIDE static void s_appel(uint8_t ctrl, uint8_t p, uint32_t ms) {
     if (!p || p > 31 || l.clen < 12) return;
     volatile poste_t *P = &postes[p];
     if (ms) P->vu_ms = ms;
+    v_poste[p] = false;                             // un vrai poste porte ce numero : il a la priorite
     int tours = 0;
     static uint8_t essai;
 encore:;
@@ -319,5 +325,23 @@ encore:;
     hal_evt(S_APPEL, p, ok, l.clen, "");
     if (!ok) { P->etat = P_ERREUR; return; }
     s_demande(&l);
+}
+// Appel d'un poste emule : b = longueur, consigne, donnees ; la reponse remplace b
+static int v_appel(uint8_t p, uint8_t *b, uint32_t len, uint32_t max, uint32_t *rep) {
+    lien_t l = { .p = p };
+    if (!p || p > 31 || !len || (l.clen = b[0]) < 12 || l.clen > 60 || len < 1u + l.clen) return E_PARAM;
+    volatile poste_t *P = &postes[p];
+    if (P->etat != P_ABSENT && !v_poste[p]) return E_IDENT_PRISE;   // un vrai poste porte ce numero
+    memcpy(l.cons, b + 1, l.clen);
+    l.ord = l.cons[7]; l.appl = l.cons[8];
+    v_nz = len - 1 - l.clen; v_page = l.cons[4]; v_adr = l.cons[5] << 8 | l.cons[6];
+    memmove(b + max - v_nz, b + 1 + l.clen, v_nz);
+    v_zone = b + max - v_nz; v_out = b; v_len = 0; v_max = max - v_nz; v_trop = false;
+    v_poste[p] = true; P->ord = l.ord; P->appels++; P->etat = P_ATTENTE;
+    if (f_com[p][0] == 0xFF) { f_com[p][0] = l.ord; f_com[p][1] = l.appl; }
+    hal_evt(S_APPEL, p, 1, l.clen, "");
+    v_on = true; s_demande(&l); v_on = false;
+    *rep = v_len;
+    return v_trop ? E_BUFFER : 0;
 }
 #include "central.h"

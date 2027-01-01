@@ -45,6 +45,18 @@ L'écran du PC d'autrefois. Clique dedans, puis tape l'initiale d'un menu ou uti
 
 L'écran du **TO7/70** ou du **MO5** et ton clavier à la place du sien. Compte environ 20 touches par seconde. « Arrêter le programme » équivaut à CNT-C. Le poste est un peu ralenti pendant ce temps ; choisis « Écran lent » pour un jeu.
 
+### Poste émulé
+![Poste émulé](images/web_emul.png)
+
+Un TO7/70 ou un MO5 qui tourne dans le navigateur et travaille avec le serveur comme un vrai : menu, BASIC, fichiers, messagerie, jeux à deux. Une seule vraie machine suffit donc pour essayer un programme à plusieurs postes.
+
+1. **Copie d'abord les mémoires mortes** de ta machine : allume-la, laisse-la au menu du nanoréseau (TO7/70 : cartouche BASIC en place), choisis-la et clique « Copier depuis ce poste ». NanoTete ne les fournit pas. Elles restent dans ce navigateur ; « Enregistrer dans un fichier » permet de les reprendre ailleurs, pour ton usage seulement.
+2. Choisis la machine et un numéro libre, puis « Allumer ». Sur le TO7/70, tape `1` pour le BASIC.
+
+Échap arrête le programme, Ctrl+V colle un texte. Les pages Classe et Prise en main marchent aussi, mais seulement dans l'onglet où tourne le poste. Deux onglets donnent deux postes.
+
+Limites : pas de liaison directe entre postes (`NODE:` et `CLONE` rendent une erreur), ni crayon optique, ni manettes. Le poste ne passe pas par le câble : il ne dit rien de la qualité de la ligne. Il ralentit si l'onglet passe à l'arrière-plan.
+
 ### Classe
 ![Classe](images/web_classe.png)
 

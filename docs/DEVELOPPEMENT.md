@@ -12,6 +12,8 @@
 | `fic.h` | disquettes, fichiers, fichiers indexés |
 | `central.h` | ce que le serveur fait faire aux postes, ordres de la page |
 | `net.c`, `net.h` | WiFi, serveur HTTP, mises à jour |
+| `virtuel.h` | les postes émulés : consignes et réponses par HTTP au lieu de la ligne |
+| `emul.js` | le poste émulé : 6809, TO7/70, MO5, et sa page |
 | `gardien/` | choix du firmware au démarrage |
 | `page.html` | la page web, qui contient aussi `basic.js` et `console.js` |
 | `files.h`, `systeme.py` | modules système : aucun par défaut |
@@ -19,7 +21,7 @@
 | `programmes/` | listings BASIC de la disquette `RESEAU` |
 | `lfs/` | littlefs |
 
-`basic.js` et `console.js` sont recopiés à la main dans `page.html` : modifie les deux.
+`basic.js` et `console.js` sont recopiés à la main dans `page.html` : modifie les deux. `emul.js` est inséré par `genere.py`.
 
 ## Compiler
 
@@ -46,6 +48,8 @@ python3 test/test_gardien_binaire.py build                                      
 ```
 
 `test_basic.js` et `test_tok.js` comparent le convertisseur BASIC à des programmes que tu fournis.
+
+`test/poste_emule.c` fait tourner le vrai serveur sur PC pour essayer `emul.js` avec Node, sans Pico ; le mode d'emploi est en tête du fichier.
 
 ## Le TO7/70 virtuel
 
