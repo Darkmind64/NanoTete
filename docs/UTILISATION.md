@@ -125,6 +125,54 @@ SYSTEME                  retour au menu du nanoréseau
 
 Au démarrage, LOGO lit `DEPART.LOG` sur A:, qui passe la main à celui de B:.
 
+## LSE sur MO5
+
+Il faut la cartouche de 64 Ko et `LSE.MO5` sur la disquette SYSTEME. Choisis C dans le menu.
+
+Une commande se tape en **deux lettres, puis Entrée** : LSE écrit le mot entier et attend la suite, à valider aussi par Entrée. `LI 1` sur une seule ligne est refusé.
+
+| Lettres | Suite à donner | Effet |
+|---|---|---|
+| `BO` | | BONJOUR : ouvre la session. Avant, tout répond `???` |
+| `LI` | `*`, `10` ou `10 A 40` | liste le programme |
+| `EX` | `10` | exécute à partir de la ligne 10 |
+| `EF` | `10 A 40` | efface des lignes |
+| `RA` | `ESSAI` | enregistre un nouveau programme, `ESSAI.LSP` |
+| `RE` | `ESSAI` | l'enregistre par-dessus l'ancien |
+| `AP` | `ESSAI` | le charge |
+| `LA` | `ESSAI` | le charge et l'exécute |
+| `SU` | `ESSAI.LSP` | le supprime ; l'extension est obligatoire |
+| `TA` | `*` ou `*.LSP` | liste les fichiers |
+| `AU` | | AU REVOIR : ferme la session, sans quitter LSE |
+
+Une ligne qui commence par un numéro entre dans le programme ; une ligne qui commence par `?` est calculée tout de suite (`?2+3`). L'affectation s'écrit avec `_`.
+
+```
+10 CHAINE N
+20 N_'LSE';X_42
+30 GARER N,1,'NOTES'
+40 GARER X,2,'NOTES'
+50 CHARGER N,1,'NOTES'
+60 CHARGER X,2,'NOTES'
+70 FAIRE 80 POUR I_1 JUSQUA 3
+80 AFFICHER [U,X,U,/] N,I
+90 TERMINER
+```
+
+`GARER` et `CHARGER` écrivent et lisent des fiches numérotées dans un fichier de données, ici `NOTES.LSD`.
+
+| Erreur | Cause |
+|---|---|
+| `???` | session fermée, ou ligne mal écrite |
+| `C 65` | commande et suite tapées sur la même ligne |
+| `F 3` | le fichier existe déjà : `RE` au lieu de `RA` |
+| `F 4` | aucun fichier trouvé |
+| `F 21` | nom absent ou incomplet |
+
+Au démarrage, LSE exécute `DEPART.LSP` s'il existe, et la session est alors déjà ouverte. Celui qui est fourni rappelle les commandes.
+
+Pour revenir au menu du nanoréseau, utilise **Retour au menu** dans la page web.
+
 ## Sauvegarder et restaurer
 
 - `sauvegarde.ps1` copie toutes les disquettes dans `sauvegardes`, et ne garde que ce qui a changé.

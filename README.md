@@ -53,7 +53,7 @@
 | Carte SD, mémoires I2C | ⚠️ testé seulement en simulation |
 | MO5 + BASIC réseau, NRDOS, prise en main | ✅ sur du vrai matériel |
 | MO5 : LOGO dans la cartouche de 64 Ko, avec ses fichiers et la prise en main | ✅ sur du vrai matériel |
-| MO5 : LSE dans la cartouche de 64 Ko | ⚠️ démarre sur du vrai matériel ; ses programmes et ses fichiers n'ont pas été essayés |
+| MO5 : LSE dans la cartouche de 64 Ko | ✅ programmes et fichiers essayés sur du vrai matériel |
 | Page Classe, historique de la liaison | ✅ avec deux postes |
 | Sauvegarde automatique sur carte SD | ⚠️ testé seulement en simulation |
 | MO5 : `NODE:` ou `CLONE` vers un poste éteint | ❌ fige le MO5 au bout de 18 s (le TO7/70 rend l'erreur 53) |

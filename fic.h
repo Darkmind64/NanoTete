@@ -310,7 +310,7 @@ static int f_catalogue(uint8_t p, uint8_t d, const uint8_t *filtre, bool premier
         snprintf(ch, sizeof ch, "%s/%.12s", f_mont[d - 1], i.name);
         memcpy(e, nom, 11);
         e[14] = e[15] = 1; e[16] = 86;
-        if (!f_lire_tete(ch, h, NULL) && f_est_nr(h)) { t = f_long(h, t) + TETE; e[14] = h[31]; e[15] = h[30]; e[16] = h[29]; }
+        if (!f_lire_tete(ch, h, NULL) && f_est_nr(h)) { t = f_long(h, t) + TETE; e[14] = h[31]; e[15] = h[30]; e[16] = h[29] % 100; }
         e[11] = t >> 16; e[12] = t >> 8; e[13] = t;
         f_cat[p] = k;
     }
