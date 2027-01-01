@@ -1,5 +1,8 @@
 # Versions
 
+## 2.20
+- **Page Postes revue** : des vignettes dont la taille s'adapte au nombre de postes (31 tiennent sur un écran d'ordinateur), un panneau pour le poste choisi, un bouton pour lire tous les écrans, et l'activité d'un seul poste à la demande.
+
 ## 2.19
 - **Poste émulé** : il continue quand tu changes d'onglet, tant qu'une page de NanoTete reste ouverte. Il peut avoir sa propre fenêtre, et plusieurs postes émulés tournent ensemble.
 - Page Technique : les échanges des postes émulés figurent dans la vue Trames, avec la mention « émulé ».

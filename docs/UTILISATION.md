@@ -9,7 +9,11 @@ Le poste choisi dans la colonne de gauche vaut pour toutes les pages. Sur un té
 ### Postes
 ![Postes](images/web_postes.png)
 
-Les machines branchées et tout ce qu'elles demandent, en direct. **Voir l'écran** prend une copie, **Suivre** la rafraîchit, **Menu** renvoie le poste au menu du nanoréseau.
+Une vignette par machine : son numéro, ce qu'elle fait tourner, et un point vert (en marche), orange (transfert) ou rouge (erreur). Les vignettes rapetissent quand les postes sont nombreux. Un poste émulé est relié au câble par des pointillés.
+
+Clique une vignette pour choisir le poste ; un double-clic prend la main. Le panneau donne le détail et les commandes : **Voir l'écran** prend une copie, **Suivre** la rafraîchit, **Menu** renvoie le poste au menu du nanoréseau. **Voir tous les écrans** les lit l'un après l'autre, sauf ceux qui chargent un fichier ; **Masquer les écrans** revient aux vignettes.
+
+Dessous, l'activité du réseau, que tu peux limiter au poste choisi ou aux échecs.
 
 ### Console serveur
 ![Serveur](images/web_serveur.png)
