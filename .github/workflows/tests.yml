@@ -6,7 +6,7 @@ jobs:
   tests:
     runs-on: ubuntu-latest
     env:
-      O: -g -w -fsanitize=address,undefined -DLFS_NO_DEBUG -DLFS_NO_ERROR -DLFS_NO_WARN
+      O: -g -w -Werror=incompatible-pointer-types -Werror=int-conversion -Werror=implicit-function-declaration -fsanitize=address,undefined -DLFS_NO_DEBUG -DLFS_NO_ERROR -DLFS_NO_WARN
     steps:
       - uses: actions/checkout@v4
       - name: Protocole et fichiers

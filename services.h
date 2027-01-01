@@ -29,7 +29,7 @@ static int i_oter(const char *ch) {                         // ch : .imp/IMPxx.y
 static int i_ajoute(uint8_t p, const uint8_t *at, uint8_t appl, const uint8_t *d, uint32_t n) {     // at : exemplaires, -, imprimante, mode
     lfs_file_t f; int e; struct lfs_info inf;
     if (!i_ouvert[p]) {
-        for (int k = 0; k < 99; k++) { i_num = i_num % 99 + 1; if (lfs_stat(f_vol(i_chemin), i_chemin(i_num, p), &inf) < 0) break; }
+        for (int k = 0; k < 99; k++) { i_num = i_num % 99 + 1; if (lfs_stat(&fs, i_chemin(i_num, p), &inf) < 0) break; }
         uint8_t t[7]; hal_heure(t);
         uint8_t h[IMP_TETE] = { at[3], at[0] ? at[0] : 1, at[2], p, t[0], t[1], t[2], t[3], t[4], appl };
         if ((e = f_open1(&f, i_chemin(i_num, p), LFS_O_WRONLY | LFS_O_CREAT | LFS_O_TRUNC)) < 0) return f_err(e);

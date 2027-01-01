@@ -1,5 +1,8 @@
 # Versions
 
+## 2.14.1
+- Corrigé : la numérotation des listings d'impression interrogeait une mauvaise adresse mémoire.
+
 ## 2.14
 - **Liaison plus robuste** : le Pico lisait et posait les données au ras du front d'horloge ; il travaille maintenant au milieu du bit. Les délais ont été recentrés d'après des mesures sur TO7/70 et MO5.
 - **Page Paramètres** : réglages de la liaison, recherche automatique de leurs limites, réglages généraux (nom sur le réseau, heure légale, démarrage…), export et import. Ils sont gardés dans le Pico.
