@@ -1,5 +1,8 @@
 # Versions
 
+## 2.21
+- **Témoins lumineux** (facultatifs) : réception sur GP10, émission sur GP11, serveur prêt sur GP12. Câblage dans [docs/MATERIEL.md](docs/MATERIEL.md#témoins-facultatifs).
+
 ## 2.20
 - **Page Postes revue** : des vignettes dont la taille s'adapte au nombre de postes (31 tiennent sur un écran d'ordinateur), un panneau pour le poste choisi, un bouton pour lire tous les écrans, et l'activité d'un seul poste à la demande.
 

@@ -34,6 +34,19 @@
 - Les modules bleus tirent souvent DE vers le 5 V : sans les 680 Ω, le Pico parlerait sur la ligne avant même d'avoir démarré. Tension correcte sur DE au repos : moins de 0,8 V (0,6 V mesuré).
 - RE est relié à la masse, donc les modules écoutent en permanence. Sur certains modules, RE et DE sont reliés entre eux ou à leur résistance : sépare-les.
 
+## Témoins (facultatifs)
+
+Une LED et une résistance de 470 Ω par témoin, entre la broche et la masse. Prends des LED rouges, jaunes ou vertes classiques : une bleue ou une blanche éclaire mal en 3,3 V.
+
+| Pico 2 W | Témoin |
+|---|---|
+| 3V3 (broche 36) | marche |
+| GP10 (broche 14) | réception : une trame valide est arrivée |
+| GP11 (broche 15) | émission : le Pico a parlé |
+| GP12 (broche 16) | prêt : fixe quand la tête répond aux postes, clignotant si elle est coupée ou occupée |
+
+Le voyant du Pico, lui, montre l'état du WiFi. Les postes émulés ne passent pas par le câble : ils n'allument ni la réception ni l'émission.
+
 ## La prise nanoréseau
 
 | Broche DIN | Signal |

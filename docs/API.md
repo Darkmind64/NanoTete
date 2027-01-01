@@ -8,7 +8,7 @@ Réponses : `200` ; `403` en-tête absent, ou clé fausse pour `/ota` ; `409` re
 
 | Adresse | Donne |
 |---|---|
-| `/etat` | version, heure, WiFi, essai en cours, emplacement (JSON) |
+| `/etat` | version, heure, WiFi, essai en cours, emplacement, témoins allumés (1 réception, 2 émission, 4 prêt) (JSON) |
 | `/suivi?n=` | postes et événements depuis le n° `n` (JSON) |
 | `/disques` | lecteurs, disquettes, fichiers, place libre (JSON) |
 | `/fichier?d=&f=&o=` | 64 Ko au plus du fichier `f` de la disquette `d`, à partir de l'octet `o` ; en-tête nanoréseau compris |

@@ -48,6 +48,9 @@ static volatile bool cap_auto;                     // analyseur : attend un rate
 #define PIN_TXD 4       // DI transceiver DONNEES
 #define PIN_TXC 5       // DI transceiver HORLOGE
 #define PIN_DE  6       // DE des deux transceivers (tirage 680 ohms a la masse avec les modules MAX485)
+#define PIN_LRX 10      // temoins de la carte NanoTete : reception, emission, serveur pret
+#define PIN_LTX 11
+#define PIN_LOK 12
 
 #define BITRATE   500000
 #define SILENCE_US 20   // plus de front d'horloge depuis ce delai => fin de salve
@@ -112,6 +115,7 @@ __not_in_flash("ligne") static void tx_bytes(const uint8_t *d, size_t n) {
 // ---- ligne, cote coeur 1 ----
 static uint32_t rd, t_last;
 static volatile uint32_t rx_ok, rx_faux, rx_inv;    // trames recues : valides, controle faux, donnees inversees
+static volatile uint32_t tx_nb, c1_ms;              // trames emises ; dernier passage du coeur 1
 static uint8_t inv_ok;
 static uint32_t ring_wr(void) { return (dma_hw->ch[rx_dma].write_addr - (uintptr_t)ring) & (RING_SIZE - 1); }
 
@@ -155,6 +159,7 @@ __not_in_flash("ligne") static void tx_frame(const uint8_t *bits, size_t n, uint
     tx_bytes(bits, n);
     gpio_put(PIN_DE, 0);
     rx_flush();
+    tx_nb = tx_nb + 1;
 }
 static size_t longlen, longraw;
 static uint8_t longhead[64];
@@ -346,6 +351,20 @@ static volatile bool w_fini;
 uint8_t tampon[TAMPON];
 uint32_t travail_pos;
 bool travail_libre(void) { return !w_trav; }
+// Une trame dure 1 ms ou moins : chaque passage allume 40 ms puis eteint 40 ms, pour que l'oeil le voie
+static void leds(void) {
+    static struct { uint32_t vu, t; bool on; } l[2];
+    uint32_t ms = time_us_64() / 1000, nb[2] = { rx_ok, tx_nb };
+    for (int i = 0; i < 2; i++) {
+        if (ms - l[i].t < 40) continue;
+        bool on = !l[i].on && nb[i] != l[i].vu;
+        if (on || l[i].on) { l[i].t = ms; l[i].on = on; l[i].vu = nb[i]; gpio_put(i ? PIN_LTX : PIN_LRX, on); }
+    }
+    static uint32_t act, t_act;                     // pret : tete active et coeur 1 vivant ; sinon clignote
+    uint32_t a = c1_ms + nb[0] + nb[1];
+    if (a != act) { act = a; t_act = ms; }
+    gpio_put(PIN_LOK, (tete_on && c1_ms && ms - t_act < 2000) || (ms >> 8 & 1));
+}
 int travail(int op, int n, const char *a, const char *b, uint32_t *len) {
     static travail_t j;
     uint32_t pos = travail_pos; travail_pos = 0;
@@ -354,7 +373,7 @@ int travail(int op, int n, const char *a, const char *b, uint32_t *len) {
     j.op = op; j.n = n; j.buf = tampon; j.max = TAMPON; j.len = *len; j.pos = pos; j.fs = &FS_CFG;
     snprintf(j.a, sizeof j.a, "%s", a ? a : ""); snprintf(j.b, sizeof j.b, "%s", b ? b : "");
     w_fini = false; __dmb(); w_trav = &j;
-    for (uint32_t t0 = time_us_32(); !w_fini; ) { watchdog_update(); if (time_us_32() - t0 > 30000000) return -2; }
+    for (uint32_t t0 = time_us_32(); !w_fini; ) { watchdog_update(); leds(); if (time_us_32() - t0 > 30000000) return -2; }
     __dmb();
     *len = j.len;
     return j.res;
@@ -388,6 +407,7 @@ static void __not_in_flash_func(core1_main)(void) {
 #ifndef SIM
         static uint32_t t_fond, t_ech;              // travaux de fond quand plus rien ne passe sur la ligne
         uint32_t maint = time_us_64() / 1000;
+        c1_ms = maint;
         if (rx_ok + rx_faux != t_ech) { t_ech = rx_ok + rx_faux; t_calme = maint; }
         if (maint - t_fond > 50) { t_fond = maint; if (a_fond(maint, maint - t_calme)) { t_fond = time_us_64() / 1000; rx_flush(); } }
 #endif
@@ -667,9 +687,9 @@ void state_json(char *b, size_t n) {
     int32_t rssi = 0;
     cyw43_wifi_get_rssi(&cyw43_state, &rssi);
     uint8_t h[7]; hal_heure(h);
-    snprintf(b, n, "{\"version\":\"" VERSION "\",\"duree_s\":%lu,\"rssi\":%ld,\"tete\":%s,\"horloge_inversee\":%s,\"evenements_perdus\":%lu,\"journal\":%lu,\"capture\":%s,\"disques\":%s,\"heure\":\"%02u/%02u/%02u %02u:%02u:%02u\",\"heure_sure\":%s,\"essai\":%s,\"echecs\":%d,\"emplacement\":\"%c\",\"integre\":%s,\"nom\":\"%s\"}",
+    snprintf(b, n, "{\"version\":\"" VERSION "\",\"duree_s\":%lu,\"rssi\":%ld,\"tete\":%s,\"horloge_inversee\":%s,\"evenements_perdus\":%lu,\"journal\":%lu,\"capture\":%s,\"disques\":%s,\"heure\":\"%02u/%02u/%02u %02u:%02u:%02u\",\"heure_sure\":%s,\"essai\":%s,\"echecs\":%d,\"emplacement\":\"%c\",\"integre\":%s,\"temoins\":%lu,\"nom\":\"%s\"}",
              (unsigned long)(time_us_64() / 1000000), (long)rssi, tete_on ? "true" : "false", clk_inv() ? "true" : "false",
-             (unsigned long)q_lost, (unsigned long)log_w, cap_ready() ? "true" : "false", fs_ok ? "true" : "false", h[0], h[1], h[2], h[3], h[4], h[5], h_base ? "true" : "false", gardien_essai() ? "true" : "false", gardien_echecs(), 'A' + gardien_case(), NB_FICHIERS ? "true" : "false", R.nom);
+             (unsigned long)q_lost, (unsigned long)log_w, cap_ready() ? "true" : "false", fs_ok ? "true" : "false", h[0], h[1], h[2], h[3], h[4], h[5], h_base ? "true" : "false", gardien_essai() ? "true" : "false", gardien_echecs(), 'A' + gardien_case(), NB_FICHIERS ? "true" : "false", (unsigned long)(sio_hw->gpio_out >> PIN_LRX & 7), R.nom);
 }
 #endif
 
@@ -782,10 +802,12 @@ int main(void) {
 #ifdef SIM
     while (true) ui_poll();
 #else
+    for (uint i = PIN_LRX; i <= PIN_LOK; i++) { gpio_init(i); gpio_set_dir(i, GPIO_OUT); }
+    gpio_put(PIN_LOK, 1);
     net_init();
     watchdog_enable(8000, true);
     while (true) {
-        watchdog_update(); net_poll(); ui_poll();
+        watchdog_update(); net_poll(); ui_poll(); leds();
         if (!is_nil_time(t_redem) && time_reached(t_redem)) { safe_stop(); watchdog_reboot(0, 0, 10); while (true) tight_loop_contents(); }
     }
 #endif
