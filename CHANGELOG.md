@@ -1,5 +1,9 @@
 # Versions
 
+## 2.19
+- **Poste émulé** : il continue quand tu changes d'onglet, tant qu'une page de NanoTete reste ouverte. Il peut avoir sa propre fenêtre, et plusieurs postes émulés tournent ensemble.
+- Page Technique : les échanges des postes émulés figurent dans la vue Trames, avec la mention « émulé ».
+
 ## 2.18
 - **Poste émulé** : un TO7/70 ou un MO5 tourne dans la page web et se sert du serveur comme un vrai poste (menu, BASIC, LOGO, LSE, fichiers, messagerie, jeux à deux). Ses mémoires mortes se copient depuis ta propre machine, par le réseau.
 

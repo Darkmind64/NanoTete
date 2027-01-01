@@ -63,7 +63,7 @@ static int rx_dma;
 #endif
 
 // ---- file d'evenements coeur 1 -> coeur 0 ----
-typedef enum { EV_FRAME, EV_BURST, EV_ECHO, EV_OVERRUN, EV_LOOP, EV_TX, EV_SRV } ev_type_t;
+typedef enum { EV_FRAME, EV_BURST, EV_ECHO, EV_OVERRUN, EV_LOOP, EV_TX, EV_SRV, EV_EMU } ev_type_t;
 typedef struct { uint32_t t, a, b, len; uint8_t type, ok, inv; } ev_t;
 #define Q_SIZE 32768u                // puissance de 2
 static uint8_t q[Q_SIZE];
@@ -211,6 +211,10 @@ void hal_evt(uint8_t type, uint8_t poste, uint32_t a, uint32_t b, const char *tx
     char s[64]; strncpy(s, txt, 63); s[63] = 0;     // un long message ne doit pas deborder chez le lecteur
     e.len = strlen(s) + 1;
     q_push(&e, (const uint8_t *)s);
+}
+static void emu_note(bool tx, const uint8_t *b, uint32_t garde, uint32_t total) {      // trame reconstituee d'un poste emule
+    ev_t e = { .t = time_us_32(), .a = total, .len = garde, .type = EV_EMU, .ok = tx };
+    if (verbeux) q_push(&e, b);
 }
 #ifdef SIM
 static void ui_poll(void);
@@ -516,7 +520,7 @@ static void show_frame(const ev_t *e) {
 
 #ifndef SIM
 // ---- trames pour la page web : les 64 premiers octets de chacune, et les evenements du serveur a leur place ----
-typedef struct { uint32_t t; uint16_t n; uint8_t f, k, d[64]; } trame_t;    // f : 1 emise, 2 controle bon, 4 inversee, 8 evenement
+typedef struct { uint32_t t; uint16_t n; uint8_t f, k, d[64]; } trame_t;    // f : 1 emise, 2 controle bon, 4 inversee, 8 evenement, 16 poste emule
 #define NB_TRAMES 384u
 static trame_t trames[NB_TRAMES];
 static uint32_t trames_n;
@@ -528,6 +532,7 @@ static void trame_note(const ev_t *e) {
         memcpy(r->d, s, 10); memcpy(r->d + 10, fb, r->k - 10);
         return;
     }
+    if (e->type == EV_EMU) { r->t = e->t; r->n = e->a; r->f = 18 | e->ok; r->k = MIN(e->len, 64u); memcpy(r->d, fb, r->k); return; }
     bool tx = e->type == EV_TX;
     r->t = e->t; r->n = tx ? e->a : e->a - 2; r->f = tx | e->ok << 1 | e->inv << 2; r->k = MIN(r->n, e->len);
     memcpy(r->d, fb, r->k);
@@ -705,6 +710,7 @@ static void ui_poll(void) {
 #ifndef SIM
         case EV_FRAME:   trame_note(&e); show_frame(&e); break;
         case EV_SRV:     trame_note(&e); show_srv(&e); break;
+        case EV_EMU:     trame_note(&e); break;
 #else
         case EV_FRAME:   show_frame(&e); break;
         case EV_SRV:     show_srv(&e); break;
@@ -770,6 +776,7 @@ int main(void) {
     flash_safe_execute_core_init();                 // le coeur 1 peut nous suspendre pour ecrire en flash
 #endif
     static uint32_t pile1[4096];                    // littlefs et les fichiers indexes demandent plus que les 2 Ko habituels
+    v_note = emu_note;
     multicore_launch_core1_with_stack(core1_main, pile1, sizeof pile1);
 
 #ifdef SIM

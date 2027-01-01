@@ -107,11 +107,11 @@ RAPIDE static bool s_consigne(lien_t *l, uint8_t ctr, uint16_t nb, uint8_t page,
     uint8_t c[64] = { ctr, s_cta, nb >> 8, nb, page, adr >> 8, adr, l->ord, l->appl };
     if (ndk > 48) return false;
     if (ndk) memcpy(c + 9, dk, ndk);
-    if (v_on) return v_consigne(c, 9 + ndk);
+    if (v_on) { v_envoi(l, 0xD0, c, (9 + ndk + 3) & ~3u); return v_consigne(c, 9 + ndk); }
     return s_double(l, 0xD0, c, (9 + ndk + 3) & ~3u, "consigne");
 }
 RAPIDE static bool s_libere(lien_t *l) {
-    if (v_on) return true;
+    if (v_on) { v_trame(l, true, 0xC0, NULL, 0); v_trame(l, false, 0xE0 | l->n, NULL, 0); return true; }
     for (int e = 0; e < 5; e++) {
         qual[l->p].essais++;
         hal_send3(l->p, 0xC0, R.silence, e & 1 ? 2 * R.fanions : R.fanions);
@@ -142,11 +142,16 @@ static const fichier_t *s_cherche(const char *nom11) {
 // Transferts avec la memoire du poste, par blocs. L'adresse et la page sont celles de sa consigne.
 static uint8_t s_blk[S_BLOC];
 static bool s_vers_poste(lien_t *l, uint8_t page, uint16_t adr, const uint8_t *d, uint32_t n) {
-    if (v_on) return v_ecrit(page, adr, d, n);
+    if (v_on) { v_annonce(l, page, adr, n); v_envoi(l, 0x80, d, n); return v_ecrit(page, adr, d, n); }
     return s_consigne(l, 0, n, page, adr, NULL, 0) && s_double(l, 0x80, d, n, "bloc de donnees");
 }
 static bool s_du_poste(lien_t *l, uint8_t page, uint16_t adr, uint8_t *d, uint32_t n) {
-    if (v_on) return v_lit(page, adr, d, n);
+    if (v_on) {
+        bool ok = v_lit(page, adr, d, n);
+        v_annonce(l, page, adr, n); v_trame(l, true, 0xB0 | l->n, NULL, 0);
+        if (ok) { v_trame(l, false, l->n, d, n); l->n = (l->n + 1) & 7; }
+        return ok;
+    }
     if (!s_consigne(l, 0, n, page, adr, NULL, 0)) return false;
     for (int e = 0; e < R.essais; e++) {
         CAPTURE_ARME();
@@ -339,6 +344,8 @@ static int v_appel(uint8_t p, uint8_t *b, uint32_t len, uint32_t max, uint32_t *
     v_zone = b + max - v_nz; v_out = b; v_len = 0; v_max = max - v_nz; v_trop = false;
     v_poste[p] = true; P->ord = l.ord; P->appels++; P->etat = P_ATTENTE;
     if (f_com[p][0] == 0xFF) { f_com[p][0] = l.ord; f_com[p][1] = l.appl; }
+    v_trame(&l, false, 0xF0 | l.clen / 4, NULL, 0); v_trame(&l, false, 0, l.cons, l.clen);
+    v_trame(&l, true, 0x90, NULL, 0); l.n = 1; v_trame(&l, false, 0xA1, NULL, 0);
     hal_evt(S_APPEL, p, 1, l.clen, "");
     v_on = true; s_demande(&l); v_on = false;
     *rep = v_len;

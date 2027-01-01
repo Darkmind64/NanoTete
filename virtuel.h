@@ -5,6 +5,25 @@ static bool v_poste[32];                            // numeros tenus par un post
 static bool v_on, v_trop;                           // echange en cours ; reponse trop longue
 static uint8_t *v_out; static uint32_t v_len, v_max;
 static const uint8_t *v_zone; static uint32_t v_nz; static uint16_t v_adr; static uint8_t v_page, v_der[2];
+// Les trames qu'un vrai poste aurait echangees pour la meme demande, pour la page Technique (b : dest, controle, source, donnees)
+static void (*v_note)(bool tx, const uint8_t *b, uint32_t garde, uint32_t total);
+static void v_trame(lien_t *l, bool tx, uint8_t ctrl, const uint8_t *d, uint32_t n) {
+    uint8_t b[64] = { tx ? l->p : 0, ctrl, tx ? 0 : l->p };
+    uint32_t k = F_MIN(n, 61u);
+    if (!v_note || s_muet) return;
+    if (k) memcpy(b + 3, d, k);
+    v_note(tx, b, k + 3, n + 3);
+}
+static void v_envoi(lien_t *l, uint8_t ordre, const uint8_t *d, uint32_t n) {       // ordre, trame longue, acquit
+    v_trame(l, true, ordre | (ordre == 0xD0 ? n / 4 : l->n), NULL, 0);
+    v_trame(l, true, l->n, d, n);
+    l->n = (l->n + 1) & 7;
+    v_trame(l, false, 0xE0 | l->n, NULL, 0);
+}
+static void v_annonce(lien_t *l, uint8_t page, uint16_t adr, uint32_t n) {
+    uint8_t c[12] = { 0, 0, n >> 8, n, page, adr >> 8, adr, l->ord, l->appl };
+    v_envoi(l, 0xD0, c, 12);
+}
 static uint8_t *v_place(uint32_t n) {
     if (v_trop || v_len + n > v_max) { v_trop = true; return NULL; }
     v_len += n;

@@ -13,7 +13,8 @@
 | `central.h` | ce que le serveur fait faire aux postes, ordres de la page |
 | `net.c`, `net.h` | WiFi, serveur HTTP, mises à jour |
 | `virtuel.h` | les postes émulés : consignes et réponses par HTTP au lieu de la ligne |
-| `emul.js` | le poste émulé : 6809, TO7/70, MO5, et sa page |
+| `emul.js` | le poste émulé : 6809, TO7/70, MO5 ; tourne dans un travailleur partagé, servi à part (`/emul.js`) |
+| `emulpage.js` | la page du poste émulé |
 | `gardien/` | choix du firmware au démarrage |
 | `page.html` | la page web, qui contient aussi `basic.js` et `console.js` |
 | `files.h`, `systeme.py` | modules système : aucun par défaut |
@@ -21,7 +22,7 @@
 | `programmes/` | listings BASIC de la disquette `RESEAU` |
 | `lfs/` | littlefs |
 
-`basic.js` et `console.js` sont recopiés à la main dans `page.html` : modifie les deux. `emul.js` est inséré par `genere.py`.
+`basic.js` et `console.js` sont recopiés à la main dans `page.html` : modifie les deux. `emulpage.js` est inséré par `genere.py`, qui joint aussi `emul.js`.
 
 ## Compiler
 

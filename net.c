@@ -204,7 +204,8 @@ static void ordre(conn_t *c) {
 static void request(conn_t *c) {
     if (ota_busy) { text(c, "503 Occupe", "mise a jour en cours"); return; }
     char d[40], f[40];
-    if (!strncmp(c->hdr, "GET / ", 6)) reply(c, "200 OK", "text/html; charset=utf-8", "Content-Encoding: gzip\r\n", (const char *)PAGE, sizeof PAGE, true);
+    if (!strncmp(c->hdr, "GET / ", 6) || !strncmp(c->hdr, "GET /?", 6)) reply(c, "200 OK", "text/html; charset=utf-8", "Content-Encoding: gzip\r\n", (const char *)PAGE, sizeof PAGE, true);
+    else if (!strncmp(c->hdr, "GET /emul.js", 12)) reply(c, "200 OK", "text/javascript; charset=utf-8", "Content-Encoding: gzip\r\n", (const char *)EMUL, sizeof EMUL, true);
     else if (EST("GET /log")) {
         uint32_t n = arg_n(c, "n");
         size_t l = log_read(&n, body, 8192);

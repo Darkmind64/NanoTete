@@ -114,48 +114,25 @@ const nb=c[2]<<8|c[3],dn=nb&&nb<=16384&&(c[0]&63)>1?lit(c[4],c[5]<<8|c[6],nb):ne
 reseau(c.subarray(0,l),dn).then(o=>{if(g==et)fin(execute(o))},e=>{if(g!=et)return;X.attente=false;if(X.panne)X.panne(e);setTimeout(()=>{if(g==et)X.attente=false},800);X.attente=true})}
 return X}
 
-// ---- la page du poste emule ----
-const EM={p:null,num:31,rom:{},vit:1,t:0,son:null,vu:0,info:""};
-const EMZ={TO7:[0x4000,0x7B0,0x1800],MO5:[0x3000,0x7B0,0x1000]},EMN={TO7:"TO7/70",MO5:"MO5"};
-const emBase=()=>new Promise((ok,non)=>{const r=indexedDB.open("nanotete",1);r.onupgradeneeded=()=>r.result.createObjectStore("rom");r.onsuccess=()=>ok(r.result);r.onerror=()=>non(r.error)});
-const emRange=async(k,v)=>{const b=await emBase();return new Promise((ok,non)=>{const t=b.transaction("rom",v===undefined?"readonly":"readwrite").objectStore("rom"),r=v===undefined?t.get(k):t.put(v,k);r.onsuccess=()=>{b.close();ok(r.result)};r.onerror=()=>{b.close();non(r.error)}})};
-// un seul bloc : basic, boitier, moniteur ; sa longueur dit la machine
-function emVerifie(b){const t=Object.keys(EMZ).find(t=>EMZ[t].reduce((a,c)=>a+c)==b.length);if(!t)throw Error("Ce fichier n'est pas un jeu de mémoires mortes enregistré par cette page");const[x,y]=EMZ[t],o={basic:b.slice(0,x),boitier:b.slice(x,x+y),moniteur:b.slice(x+y)};
-const voit=(a,i,l)=>l.every((v,k)=>a[i+k]==v);if(!voit(o.boitier,0,[0x52,0x45,0x43,0x2F]))throw Error("Le boîtier nanoréseau n'a pas été reconnu");if(!(t=="TO7"?voit(o.moniteur,0x9AF,[0xD6,0x72,0x27]):voit(o.moniteur,0x1FD,[0x0D,0x5D,0x26])))throw Error("Le moniteur de la machine n'a pas été reconnu");
-if(!(t=="TO7"?voit(o.basic,1,[0x42,0x41,0x53,0x49,0x43]):voit(o.basic,0x2FE0,[0x3F,0x44,0x4F])))throw Error(t=="TO7"?"La cartouche BASIC n'est pas en place dans ce TO7/70":"Le BASIC de ce MO5 est masqué : ramène-le au menu, puis recommence");return[t,o]}
-async function emAjoute(b){const[t,o]=emVerifie(b);await emRange(t,b);EM.rom[t]=o;emEtat();return t}
-async function emCopie(n){const p=postes.find(x=>x.n==n);if(!p||p.emule)throw Error("Choisis un vrai poste");const t=p.ord==1?"MO5":p.ord==2?"TO7":"";if(!t)throw Error("La copie marche depuis un TO7/70 ou un MO5");
-const Z=EMZ[t],A=t=="MO5"?[0xC000,0xA000,0xF000]:[0,0xE000,0xE800],tot=Z.reduce((a,c)=>a+c),o=new Uint8Array(tot);let f=0;for(let i=0;i<3;i++)for(let a=0;a<Z[i];){const k=Math.min(2000,Z[i]-a),d=A[i]+a;let b,e;for(let r=0;r<5&&!b;r++)try{b=new Uint8Array(await(await ordre("script",{p:n},Uint8Array.from([76,0,d>>8,d&255,k>>8,k&255]))).arrayBuffer());if(b.length!=k)b=0}catch(x){e=x}
-if(!b)throw e||Error("Le poste ne répond pas");o.set(b,f);f+=k;a+=k;$("emri").textContent=`Copie : ${Math.round(100*f/tot)} %`}$("emri").textContent="";return emAjoute(o)}
-function emDit(t,err){EM.info=t;$("eminfo").textContent=t;$("eminfo").classList.toggle("ko",!!err)}
-function emEtat(){const t=$("emt").value,la=!!EM.rom[t],on=!!EM.p;$("emgo").textContent=on?"Éteindre":"Allumer";$("emgo").disabled=!on&&!la;for(const i of["emt","emn"])$(i).disabled=on;for(const i of["emstop","emraz"])$(i).disabled=!on;$("emrom").hidden=la&&!EM.ouvre;
-$("emrs").textContent=Object.keys(EMZ).map(k=>`${EMN[k]} : ${EM.rom[k]?"prêt":"à copier"}`).join(" ; ")+".";$("emexp").disabled=!la;if(!on&&!la)emDit(`Il faut d'abord copier les mémoires mortes d'un ${EMN[t]}.`);else if(!on)emDit("Éteint")}
-function emListe(){const l=postes.filter(p=>!p.emule&&(p.ord==1||p.ord==2)),k=l.map(p=>p.n+"/"+p.ord).join(),s=$("emr");if(s.vu===k)return;s.vu=k;s.replaceChildren(...l.map(p=>new Option(`poste ${p.n}, ${M[p.ord]}`,p.n)));$("emcop").disabled=!l.length}
-function emServeur(n){return async(c,d)=>{const b=new Uint8Array(1+c.length+d.length);b[0]=c.length;b.set(c,1);b.set(d,1+c.length);for(let k=0;;k++){const r=await fetch("/poste?p="+n,{method:"POST",headers:{"X-NanoTete":"1"},body:b});if(r.status==503&&k<60){await pause(60);continue}
-EM.vu=Date.now();if(!r.ok){const t=(await r.text()).trim();throw Error(t=="132"?"pris":t=="-1"?"Le réseau est arrêté sur le serveur":"Refus du serveur ("+t+")")}return new Uint8Array(await r.arrayBuffer())}}}
-function emAllume(){const t=$("emt").value,n=+$("emn").value;if(postes.some(p=>p.n==n&&!p.emule))throw Error(`Le numéro ${n} est celui d'un vrai poste : choisis-en un autre`);const p=posteEmule(t,EM.rom[t],n,emServeur(n));
-p.panne=e=>{if(e.message=="pris"){emEteint();emDit(`Le numéro ${n} est pris par un vrai poste ou une autre page.`,1)}else emDit(e instanceof TypeError?"Le Pico ne répond pas, nouvel essai…":e.message+", nouvel essai…",1)};
-p.refus=d=>emDit(`Liaison directe avec le poste ${d} refusée : un poste émulé ne parle qu'au serveur.`,1);p.raz();EM.p=p;EM.num=n;EM.t=performance.now();emEtat();emDit(`${EMN[t]} numéro ${n}`+(t=="TO7"?" : tape 1 pour le BASIC":""));$("emz").focus()}
-function emEteint(){const n=EM.num;if(!EM.p)return;EM.p=null;fetch(`/poste?p=${n}&fin=1`,{method:"POST",headers:{"X-NanoTete":"1"},keepalive:true}).catch(()=>0);$("emc").getContext("2d").clearRect(0,0,320,200);emEtat()}
-// ce que les autres pages demandent a ce poste (Classe, Prise en main...) est fait ici
-async function emOrdre(u,a,b){const p=EM.p,rep=x=>new Response(x);switch(u){case"ecran":return rep(new Blob([p.vid.slice(0,8000),p.vid.slice(8192,16192)]));
-case"programme":{const d=D||(D=await(await va("/disques")).json()),l=d.montage.indexOf(a.d);if(l<0)throw Error("Cette disquette n'est pas dans un lecteur");if(!p.basic())throw Error("Mets d'abord le poste émulé au BASIC (A dans le menu)");p.stop();await pause(900);for(const c of`RUN"${l+1}:${a.f}"\r`)p.touche(c.charCodeAt(0));return rep("0")}
-case"module":{const d=D||(D=await(await va("/disques")).json()),l=d.montage.indexOf(a.d),[x,y]=a.f.split(".");if(l<0)throw Error("Cette disquette n'est pas dans un lecteur");await p.module(l+1,x.padEnd(8)+(y||"").padEnd(3));return rep("0")}
-case"message":p.affiche(b);return rep("0");case"stop":p.stop();return rep("0");case"tele":{for(const k of b||[])p.touche(k);const l=p.rd(p.type=="MO5"?0x201B:0x601B);let m=+a.m;if(l<25)m|=1<<l;const o=[new Uint8Array([(b||[]).length,l,0,0,m>>>24,m>>>16&255,m>>>8&255,m&255])];for(let i=0;i<25;i++)if(m>>i&1)o.push(p.vid.slice(i*320,i*320+320),p.vid.slice(8192+i*320,8512+i*320));return rep(new Blob(o))}}
-throw Error("Impossible sur un poste émulé")}
-function emSon(p,c0,c1){const A=EM.son,e=p.sons();if(!A||EM.vit!=1)return;const n=Math.round((c1-c0)*.022050),B=A.createBuffer(1,Math.max(1,n),22050),d=B.getChannelData(0);let i=0,v=EM.niv||0;for(let k=0;k<n;k++){const c=c0+k/.02205;while(i<e.length&&e[i]<=c){v=e[i+1];i+=2}d[k]=v?.08:-.08}EM.niv=p.son;if(!e.length){if(!EM.muet){EM.muet=1;d.fill(0)}else return}else EM.muet=0;
-const s=A.createBufferSource();s.buffer=B;s.connect(A.destination);if(!(EM.ts>A.currentTime))EM.ts=A.currentTime+.05;s.start(EM.ts);EM.ts+=n/22050}
-function emBat(){const p=EM.p,t=performance.now();if(!p)return;const dt=Math.min(t-EM.t,1000);EM.t=t;const c0=p.R.cyc;if(EM.vit)p.marche(dt*1000*EM.vit);else for(const f=t+14;performance.now()<f&&!p.attente;)p.marche(20000);emSon(p,c0,p.R.cyc);
-if(vue=="emul"&&!document.hidden&&t-(EM.td||0)>35){EM.td=t;dessine($("emc"),p.vid,p.vid.subarray(8192),p.type=="MO5"?1:2)}}
-function emTouche(e){const p=EM.p;if(!p||e.isComposing||e.key=="Dead")return;if((e.ctrlKey||e.metaKey)&&!e.altKey){if(e.key=="c"){e.preventDefault();p.stop()}return}if(e.key=="Escape"){if(document.fullscreenElement)return;e.preventDefault();p.stop();return}
-if(e.key=="Backspace"){e.preventDefault();p.touche(8);p.touche(29);return}if(KT[e.key]){e.preventDefault();p.touche(KT[e.key]);return}if(e.key.length==1){e.preventDefault();emTexte(e.key)}}
-function emTexte(t){const m=$("emmaj").getAttribute("aria-pressed")=="true";for(const b of versTO(m?t.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase():t))if(b!=10)EM.p.touche(b)}
-async function emInit(){const s=$("emn");for(let i=1;i<32;i++)s.append(new Option("numéro "+i,i));s.value=store("emnum")||31;$("emt").value=store("emtype")||"TO7";for(const t in EMZ)try{const b=await emRange(t);if(b)EM.rom[t]=emVerifie(b)[1]}catch(e){}
-$("emt").onchange=()=>{store("emtype",$("emt").value);emEtat()};s.onchange=()=>store("emnum",s.value);$("emgo").onclick=fait(()=>EM.p?emEteint():emAllume());$("emraz").onclick=()=>{EM.p.raz();$("emz").focus()};$("emstop").onclick=()=>{EM.p.stop();$("emz").focus()};
-$("emv").onchange=()=>{EM.vit=+$("emv").value;$("emz").focus()};$("emson").onclick=()=>{const b=$("emson"),v=!EM.son;if(v)EM.son=new AudioContext;else{EM.son.close();EM.son=null}b.setAttribute("aria-pressed",v);$("emz").focus()};$("emplein").onclick=()=>{$("emz").requestFullscreen();$("emz").focus()};
-$("emmaj").onclick=()=>{const b=$("emmaj"),v=b.getAttribute("aria-pressed")!="true";b.setAttribute("aria-pressed",v);b.textContent=v?"Majuscules":"Minuscules";$("emz").focus()};$("emz").onkeydown=emTouche;
-document.addEventListener("paste",e=>{if(vue!="emul"||document.activeElement!=$("emz")||!EM.p)return;e.preventDefault();emTexte(e.clipboardData.getData("text"))});
-$("emcop").onclick=fait(async()=>{const b=$("emcop");b.disabled=true;try{const t=await emCopie($("emr").value);$("emt").value=t;store("emtype",t);emEtat();avis(EMN[t]+" copié : tu peux l'allumer")}finally{b.disabled=false;$("emri").textContent=""}});
-$("emouv").onclick=()=>$("emimp").click();$("emimp").onchange=fait(async()=>{const f=$("emimp").files[0];$("emimp").value="";if(!f)return;const t=await emAjoute(new Uint8Array(await f.arrayBuffer()));$("emt").value=t;emEtat();avis(EMN[t]+" chargé")});
-$("emexp").onclick=fait(async()=>{const t=$("emt").value,l=el("a");l.href=URL.createObjectURL(new Blob([await emRange(t)]));l.download=t=="MO5"?"mo5.rom":"to7-70.rom";l.click()});$("emmem").onclick=()=>{EM.ouvre=!EM.ouvre;emEtat()};
-emEtat();setInterval(emBat,20);setInterval(()=>{if(EM.p&&Date.now()-EM.vu>4500){EM.vu=Date.now();fetch("/poste?p="+EM.num,{method:"POST",headers:{"X-NanoTete":"1"}}).catch(()=>0)}},1500);addEventListener("pagehide",emEteint)}
+// ---- le travailleur : il fait tourner les postes, les pages ne font que les montrer ----
+// Partage entre toutes les pages du navigateur, il continue tant que l'une d'elles reste ouverte, et n'est pas ralenti en arriere-plan.
+function travailleur(){const P=new Map(),C=new Set(),H={"X-NanoTete":"1"},attends=t=>new Promise(r=>setTimeout(r,t));
+const dit=(m,f)=>{for(const c of C)if(!f||f(c))c.port.postMessage(m)},liste=()=>dit({liste:[...P.values()].map(x=>[x.n,x.p.type,x.vit,x.info,x.err])});
+const etat=(x,t,err)=>{if(x.info==t&&x.err==!!err)return;x.info=t;x.err=!!err;if(P.get(x.n)==x)liste()};
+const reseau=x=>async(c,d)=>{const b=new Uint8Array(1+c.length+d.length);b[0]=c.length;b.set(c,1);b.set(d,1+c.length);for(let k=0;;k++){if(P.get(x.n)!=x)throw Error("éteint");const r=await fetch("/poste?p="+x.n,{method:"POST",headers:H,body:b});if(r.status==503&&k<60){await attends(60);continue}
+x.vu=Date.now();if(!r.ok){const t=(await r.text()).trim();throw Error(t=="132"?"pris":t=="-1"?"Le réseau est arrêté sur le serveur":"Refus du serveur ("+t+")")}const o=new Uint8Array(await r.arrayBuffer());if(x.err)etat(x,"");return o}};
+const eteint=x=>{P.delete(x.n);x.p.raz();liste();return fetch(`/poste?p=${x.n}&fin=1`,{method:"POST",headers:H}).catch(()=>0)};
+const O={allume(m){if(P.has(m.n))throw Error(`Le poste ${m.n} est déjà allumé`);const x={n:m.n,vit:m.vit,t:performance.now(),td:0,vu:0,info:"",err:false};x.p=posteEmule(m.type,m.rom,m.n,reseau(x));
+x.p.panne=e=>{if(P.get(x.n)!=x)return;if(e.message=="pris"){eteintSans(x);dit({avis:`Le numéro ${x.n} est pris par un vrai poste`})}else etat(x,e instanceof TypeError?"Le Pico ne répond pas, nouvel essai…":e.message+", nouvel essai…",1)};
+x.p.refus=d=>etat(x,`Liaison directe avec le poste ${d} refusée : un poste émulé ne parle qu'au serveur.`,1);x.p.raz();P.set(x.n,x);liste()},
+eteint:(m,x)=>{eteint(x)},raz:(m,x)=>{x.p.raz();etat(x,"")},stop:(m,x)=>x.p.stop(),vit:(m,x)=>{x.vit=m.v;liste()},touches:(m,x)=>{for(const k of m.k)x.p.touche(k)},message:(m,x)=>x.p.affiche(m.t),module:(m,x)=>x.p.module(m.d,m.f),
+async programme(m,x){if(!x.p.basic())throw Error("Mets d'abord le poste émulé au BASIC (A dans le menu)");x.p.stop();await attends(900);for(const c of m.t)x.p.touche(c.charCodeAt(0))},
+ecran:(m,x)=>{const o=new Uint8Array(16000);o.set(x.p.vid.subarray(0,8000));o.set(x.p.vid.subarray(8192,16192),8000);return o},
+tele(m,x){const p=x.p;for(const k of m.k)p.touche(k);const l=p.rd(p.type=="MO5"?0x201B:0x601B),v=p.vid;let g=m.m;if(l<25)g|=1<<l;const o=[m.k.length,l,0,0,g>>>24,g>>>16&255,g>>>8&255,g&255];for(let i=0;i<25;i++)if(g>>i&1)o.push(...v.subarray(i*320,i*320+320),...v.subarray(8192+i*320,8512+i*320));return Uint8Array.from(o)}};
+const eteintSans=x=>{P.delete(x.n);x.p.raz();liste()};
+setInterval(()=>{for(const x of P.values()){const p=x.p,t=performance.now(),dt=Math.min(t-x.t,1000),c0=p.R.cyc;x.t=t;if(x.vit)p.marche(dt*1000*x.vit);else for(const f=t+14/P.size;performance.now()<f&&!p.attente;)p.marche(20000);
+const e=p.sons();if(x.vit==1)dit({son:x.n,c0,c1:p.R.cyc,e,niv:p.son},c=>c.son==x.n);if(t-x.td>35){x.td=t;dit({image:x.n,type:p.type,v:O.ecran(0,x)},c=>c.voit==x.n)}}},20);
+setInterval(()=>{for(const x of P.values())if(Date.now()-x.vu>4500){x.vu=Date.now();fetch("/poste?p="+x.n,{method:"POST",headers:H}).catch(()=>0)}},1500);
+return port=>{const c={port,voit:0,son:0};C.add(c);port.onmessage=async({data:m})=>{if(m.op=="adieu"){C.delete(c);return}if(m.op=="voit"){c.voit=m.n;c.son=m.son;return}
+try{const x=P.get(m.n);if(!x&&m.op!="allume")throw Error("Ce poste émulé est éteint");port.postMessage({id:m.id,r:await O[m.op](m,x)})}catch(e){port.postMessage({id:m.id,ko:e.message})}};liste()}}
+if(typeof document=="undefined"&&typeof self!="undefined"&&self.location){const accueille=travailleur();if("onconnect" in self)self.onconnect=e=>accueille(e.ports[0]);else accueille(self)}
