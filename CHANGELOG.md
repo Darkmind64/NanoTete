@@ -1,5 +1,9 @@
 # Versions
 
+## 2.16
+- **Console du serveur conforme à l'original** : comparée écran par écran avec le logiciel 3.3 de 1985 sous émulateur DOS. Mêmes textes, mêmes places, mêmes touches : la barre d'espace passe au choix suivant, Tab abandonne la commande, une saisie refusée reste affichée à côté du champ, l'impression et l'état du spool se présentent comme à l'époque.
+- Le changement de disque montre le catalogue de la nouvelle disquette, et l'arrêt indique sur quels lecteurs des fichiers sont encore ouverts.
+
 ## 2.15
 - **LOGO sur MO5, complet** : `systeme.py` installe aussi `LOGORAM.MO5`, le complément réseau qui lui apporte ses fichiers (SAUVE, RAMENE, CATALOGUE, LECTEUR, SYSTEME). Essayé sur du vrai matériel, prise en main comprise. Une démonstration `DEPART.LOG` est fournie.
 - **LSE sur MO5** : il démarre depuis le menu, avec la cartouche de 64 Ko. Programmes, fichiers de données et catalogue essayés sur du vrai matériel. Un écran d'accueil `DEPART.LSP` est fourni, et le mode d'emploi résume les commandes.

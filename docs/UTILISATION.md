@@ -14,6 +14,19 @@ Les machines branchées et tout ce qu'elles demandent, en direct. **Voir l'écra
 ### Console serveur
 ![Serveur](images/web_serveur.png)
 
+Les écrans et les touches sont ceux du logiciel serveur 3.3 :
+
+| Touche | Effet |
+|---|---|
+| première lettre, flèches, espace | choisir un menu |
+| Entrée | valider |
+| Tab | abandonner la commande en cours |
+| Échap | revenir au menu général |
+
+Un nom sans lecteur est cherché sur le disque par défaut, affiché en bas (`d:B`) : pour diffuser le BASIC, tape `A:BASIC`. Dans le catalogue, `/P` donne les tailles et les dates ; dans la protection d'écriture, `/C` demande confirmation pour chaque fichier.
+
+Trois choses diffèrent de l'époque : on change de disquette en tapant son nom, l'extension `.TO7` ou `.MO5` est ajoutée selon le poste, et F2 montre les échanges en direct.
+
 L'écran du PC d'autrefois. Clique dedans, puis tape l'initiale d'un menu ou utilise les flèches ; Entrée valide, Échap revient.
 
 | Menu | Rôle |

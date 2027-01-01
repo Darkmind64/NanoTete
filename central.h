@@ -404,7 +404,7 @@ static int j_faire(travail_t *j) {
                     snprintf(ch, sizeof ch, ".imp/%.12s", i.name);
                     if (f_open1(&f, ch, LFS_O_RDONLY) < 0) continue;
                     lfs_file_read(V_DE(&f), &f, h, sizeof h); lfs_file_close(V_DE(&f), &f);
-                    l += sprintf(o + l, "%s[\"%s\",%lu,%d,%d,\"%02d/%02d/%02d %02d:%02d\",%d,%d]", l > 1 ? "," : "", i.name, (unsigned long)i.size - IMP_TETE, h[3], h[0], h[4], h[5], h[6], h[7], h[8], h[1], h[10]);
+                    l += sprintf(o + l, "%s[\"%s\",%lu,%d,%d,\"%02d/%02d/%02d %02d:%02d\",%d,%d]", l > 1 ? "," : "", i.name, (unsigned long)i.size - IMP_TETE, h[3], h[0], h[4], h[5], h[6], h[7], h[8], h[1], h[10] ? 1 + h[2] : 0);     // 0 : en cours, sinon 1 + imprimante (7 champs : relais.py les compte)
                 }
                 lfs_dir_close(&fs, &d);
             }

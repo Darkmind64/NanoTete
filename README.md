@@ -24,7 +24,7 @@
 - **Messagerie** entre les postes et le serveur, heure et date du réseau.
 - **Page web** : postes en direct, gestion des disquettes, éditeur BASIC, envoi de programmes, sauvegarde et restauration.
 - **Prise en main à distance** : l'écran et le clavier du TO7/70 dans le navigateur.
-- **Écran « Serveur »** : une console 80 × 25 inspirée du logiciel de l'époque, avec ses menus, et une invite façon DOS.
+- **Écran « Serveur »** : une console 80 × 25 qui reprend les écrans et les touches du logiciel serveur 3.3, et une invite façon DOS.
 - **Outils de mesure** : qualité de la liaison poste par poste, trames expliquées en clair, analyseur logique, recherche automatique des limites de chaque réglage.
 - **Mode classe** : tous les écrans côte à côte, un programme ou un message pour tous.
 - **Stockage en option** : carte SD ou mémoires I2C, avec sauvegarde automatique datée.
