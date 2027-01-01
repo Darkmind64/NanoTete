@@ -1,0 +1,36 @@
+﻿Ref;Valeur;Role;Montage
+A1;Pico 2 W;Raspberry Pi Pico 2 W;oui
+M1;Module MAX485 DONNEES;Module bleu MAX485 44x14 mm;oui
+M2;Module MAX485 HORLOGE;Module bleu MAX485 44x14 mm;oui
+U1;MAX485 DIP;a la place de M1;option
+U2;MAX485 DIP;a la place de M2;option
+C1;100nF;avec U1;option
+C2;100nF;avec U2;option
+R9;120;avec U1;option
+R10;120;avec U2;option
+R1;1k;Pont RO donnees;oui
+R2;2k2;Pont RO donnees;oui
+R3;1k;Pont RO horloge;oui
+R4;2k2;Pont RO horloge;oui
+R5;680;Coupe l emission au demarrage;oui
+R6;1k;Reference DIN 5 / masse;oui
+R7;680;polarisation horloge;option
+R8;680;polarisation horloge;option
+R11;4k7;Rappel I2C;stockage facultatif
+R12;4k7;Rappel I2C;stockage facultatif
+C3;100nF;Decouplage carte SD;stockage facultatif
+C4;10uF;Reservoir 5 V;oui
+C5;100nF;Decouplage EEPROM;stockage facultatif
+J1;DIN 5 180 femelle SDS-50J;Prise nanoreseau;J1 et/ou J2
+J2;Bornier 5 x 5,08;Cable nanoreseau sans fiche;J1 et/ou J2
+J3;microSD 3,3 V;Module microSD 3,3 V;stockage facultatif
+U3;24C256/512;Memoire I2C adresse 0;stockage facultatif
+U4;24C256/512;Memoire I2C adresse 1;stockage facultatif
+R13;470;Temoin marche;oui
+R14;470;Temoin reception;oui
+R15;470;Temoin emission;oui
+R16;470;Temoin serveur pret;oui
+D1;LED 3mm verte;MARCHE;oui
+D2;LED 3mm jaune;RECEPTION;oui
+D3;LED 3mm rouge;EMISSION;oui
+D4;LED 3mm verte;PRET;oui

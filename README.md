@@ -56,6 +56,8 @@
 | MO5 : LOGO dans la cartouche de 64 Ko, avec ses fichiers et la prise en main | ✅ sur du vrai matériel |
 | MO5 : LSE dans la cartouche de 64 Ko | ✅ programmes et fichiers essayés sur du vrai matériel |
 | Bataille navale et quiz à plusieurs | ✅ TO7/70 contre MO5 ; quiz jamais essayé à plus de deux |
+| Carte imprimée | ⚠️ contrôlée par KiCad, jamais fabriquée |
+| Témoins lumineux | ⚠️ sorties vérifiées sur le vrai Pico, LED pas encore montées |
 | Poste émulé (TO7/70, MO5) | ✅ avec le vrai Pico ; MO5 émulé contre un vrai TO7/70 à la bataille navale ; LOGO et LSE essayés seulement avec le serveur sur PC |
 | Page Classe, historique de la liaison | ✅ avec deux postes |
 | Sauvegarde automatique sur carte SD | ⚠️ testé seulement en simulation |
@@ -74,7 +76,7 @@
 
 ## Documentation
 
-1. [**Matériel**](docs/MATERIEL.md) : composants, câblage, interrupteurs du boîtier.
+1. [**Matériel**](docs/MATERIEL.md) : composants, câblage, interrupteurs du boîtier ; [carte imprimée](pcb/README.md), pour remplacer le montage volant.
 2. [**Installation**](docs/INSTALLATION.md) : du Pico vide au premier démarrage.
 3. [**Utilisation**](docs/UTILISATION.md) : la page web, les programmes du TO7, la sauvegarde, le relais.
 4. [**Dépannage**](docs/DEPANNAGE.md) : quand ça ne marche pas.

@@ -25,3 +25,7 @@ essais/inc/
 essais/emu
 essais/ecrans.png
 essais/web.log
+*.kicad_prl
+fp-info-cache
+pcb/*-backups/
+!pcb/NanoTete_gerbers.zip

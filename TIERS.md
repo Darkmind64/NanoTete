@@ -1,6 +1,7 @@
 # Composants d'autres auteurs
 
 ## Dans ce dépôt
+- **Empreintes KiCad** (`pcb/`) : résistances, condensateurs, LED, supports, bornier et trous de fixation viennent des bibliothèques KiCad, CC BY-SA 4.0 avec l'exception KiCad qui laisse le circuit sous la licence de son auteur.
 - **littlefs** (`lfs/`) : © The littlefs authors, © Arm Limited, licence BSD 3 clauses, voir `lfs/LICENSE.md`.
 
 ## Dans le firmware compilé (versions publiées)

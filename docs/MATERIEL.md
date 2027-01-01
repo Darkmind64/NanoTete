@@ -2,6 +2,8 @@
 
 > Montage maison réalisé et utilisé avec un TO7/70. **Fais tout hors tension**, et relis le câblage avant le premier essai.
 
+Une [carte imprimée](../pcb/README.md) reprend ce montage. Elle n'a pas encore été fabriquée.
+
 ## Composants
 
 | Quantité | Pièce | Remarque |

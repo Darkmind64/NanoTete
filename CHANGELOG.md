@@ -1,6 +1,7 @@
 # Versions
 
 ## 2.21
+- **Carte imprimée** v1.1, dans [pcb/](pcb/README.md) : projet KiCad, Gerber, nomenclature et gabarit. Pas encore fabriquée.
 - **Témoins lumineux** (facultatifs) : réception sur GP10, émission sur GP11, serveur prêt sur GP12. Câblage dans [docs/MATERIEL.md](docs/MATERIEL.md#témoins-facultatifs).
 
 ## 2.20
